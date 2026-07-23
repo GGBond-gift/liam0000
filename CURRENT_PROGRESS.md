@@ -1,0 +1,56 @@
+# Current Progress
+
+日期：2026-07-23
+
+## 当前运行环境
+
+- VS Code 根目录建议使用：`C:\Users\27793\Documents\Codex\cityu网站\.worktrees\moderation-prototype`
+- 本地前端已按项目脚本启动：`http://localhost:5173`
+- 本地 API 已按项目脚本启动：`http://localhost:8787`
+- API 健康检查此前返回：`{"data":{"status":"ok"}}`
+
+## 已完成分析
+
+- 已审计当前 MVP 的前端、后端和安全设计。
+- 当前实现适合本地演示，但还不能直接作为生产级公开部署版本。
+- 高优先级问题包括：
+  - 管理员仍有共享账号/密码路径，未实现 owner、Passkey、MFA、网络授权和审计日志。
+  - Cookie 在代码中仍设置为 `secure: false`，生产需启用 Secure 并补齐 CSRF。
+  - Edge 入口使用进程级内存 store，生产需要持久化数据层。
+  - 点赞和举报没有主体唯一约束。
+  - 图片/GIF 目前只保存附件元数据，尚未完成 R2 隔离上传、真实 MIME 校验和审核公开链路。
+
+## 已学习的安全资料
+
+- `djytmdj/Network-security-study-notes`
+- `https://websec.readthedocs.io/zh/latest/basic/history.html`
+- 已提炼到项目的优化方向：
+  - CSRF 防护
+  - Secure Cookie
+  - 登录与验证码安全
+  - 文件上传安全
+  - 业务逻辑越权防护
+  - 管理员安全模型
+  - 安全响应头与 XSS 面控制
+
+## 新认证方向
+
+- 用户确认：使用 Google OAuth 替代邮箱验证码登录。
+- 设计方向：
+  - 前端登录页以“使用 Google 登录”为主入口。
+  - 后端新增 `GET /api/auth/google/start` 和 `GET /api/auth/google/callback`。
+  - 使用 OAuth Web Server 授权码流程。
+  - 服务端生成并校验强随机 `state`，防止 CSRF。
+  - 使用最小 scope：`openid email profile`。
+  - Google token 只在服务端处理；浏览器只接收本站自己的 HttpOnly session Cookie。
+- 风险：
+  - Google 在部分目标网络环境可能不可用。
+  - 生产接入需要 Google Cloud OAuth Client、回调地址和 `GOOGLE_CLIENT_SECRET`。
+  - 正式配置生产密钥、外部服务和公网回调前必须再次询问用户并说明风险。
+
+## 下一步建议
+
+1. 先写 Google OAuth 替代邮箱验证码的正式设计规格。
+2. 用户批准后再写实施计划。
+3. 第一阶段实现本地 Google OAuth 骨架和登录页调整。
+4. 第二阶段再处理 Secure Cookie、CSRF、点赞/举报唯一约束和上传安全骨架。
