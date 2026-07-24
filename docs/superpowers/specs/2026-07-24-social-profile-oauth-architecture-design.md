@@ -1,0 +1,370 @@
+# 濠校匯社交主页与认证架构设计
+
+- 状态：待用户复核
+- 日期：2026-07-24
+- 适用目录：`C:\Users\27793\Documents\Codex\cityu 2.0`
+- 目标：在现有留言墙目标上，吸收 `socialuni` 的模块化社交产品思路，加入 Google OAuth 登录、社交主页型个人主页，并明确前后端、安全和分阶段实现边界。
+
+## 1. 背景
+
+濠校匯当前目标是一个答题准入后的公开留言墙。后续需要从演示型 MVP 演进为更完整的社区产品，但仍保持首期范围可控。参考 `socialuni` 的社交软件框架思路，濠校匯应采用模块化领域设计，而不是继续把登录、答题、留言、后台、审核等能力集中在单一页面或单一路由文件中。
+
+本设计不迁移到 `socialuni` 的 Java/Spring Boot/uniapp 技术栈，也不接入它的中心化开放数据接口。濠校匯继续使用 TypeScript、React、Hono、Cloudflare/Sites 方向；借鉴的是领域拆分、用户主页、社区互动、内容治理和后台配置方法。
+
+## 2. 产品范围
+
+### 2.1 首期包含
+
+- Google OAuth 替代邮箱验证码登录。
+- 答题准入保持服务端强制执行。
+- 留言墙继续支持文字、Emoji、图片/GIF 元数据预览、点赞、一级回复和举报。
+- 新增社交主页型个人主页。
+- 新增关注/取消关注、关注数、粉丝数。
+- 个人主页展示用户公开资料和公开内容流。
+- 资料编辑支持头像、昵称、简介、背景图。
+- 管理后台逐步覆盖用户、内容、举报、审核和审计。
+
+### 2.2 首期不包含
+
+- 私信、IM、群聊、实时语音视频。
+- 充值、广告、商业化结算。
+- 复杂推荐算法。
+- 多级嵌套回复。
+- 访客记录。
+- 拉黑和隐藏功能，放入第二阶段。
+
+## 3. 模块化领域
+
+### 3.1 `auth`
+
+负责 Google OAuth 登录、本站会话、退出、当前用户状态。
+
+核心接口：
+
+- `GET /api/auth/google/start`
+- `GET /api/auth/google/callback`
+- `POST /api/auth/logout`
+- `GET /api/auth/status`
+
+设计要求：
+
+- 使用 OAuth Web Server 授权码流程。
+- `state` 必须由服务端生成，强随机、短有效期、一次性使用。
+- Google token 只在服务端处理。
+- 浏览器只保存本站自己的 HttpOnly session Cookie。
+- scope 使用最小权限：`openid email profile`。
+- `GOOGLE_CLIENT_SECRET` 只能放服务端环境变量或平台密钥，不进前端、不进 Git。
+
+### 3.2 `access`
+
+负责答题准入、资格签发、资格查询、资格撤销。
+
+要求：
+
+- 前端永远不能签发资格。
+- 答题判分只在服务端完成。
+- 游客资格与登录用户资格分开建模。
+- 后续支持管理员撤销资格。
+
+### 3.3 `community`
+
+负责留言、一级回复、点赞、最新/热门排序和内容流。
+
+要求：
+
+- 点赞按主体唯一约束：`subject_id + message_id + reaction_type`。
+- 回复只能一级。
+- 内容状态至少支持：`pending`、`published`、`review`、`rejected`、`hidden`、`deleted`。
+- 列表使用游标分页。
+
+### 3.4 `profile`
+
+负责社交主页资料。
+
+字段：
+
+- `profile_id`
+- `profile_slug`
+- `display_name`
+- `bio`
+- `avatar_asset_id`
+- `cover_asset_id`
+- `created_at`
+- `updated_at`
+- `status`
+
+公开主页路由：
+
+- `/me`
+- `/u/:profileSlug`
+- `/settings/profile`
+
+主页展示：
+
+- 头像
+- 昵称
+- 简介
+- 背景图
+- 发帖数
+- 获赞数
+- 被回复数
+- 关注数
+- 粉丝数
+- 用户公开内容流
+
+隐私要求：
+
+- Google 邮箱不公开。
+- 内部认证 ID 不公开。
+- 公开链接使用 `profile_slug` 或短公开 ID。
+- 被封禁用户主页降级展示或隐藏。
+
+### 3.5 `follow`
+
+负责关注、取消关注、粉丝列表、关注列表。
+
+核心约束：
+
+- `follower_profile_id + following_profile_id` 唯一。
+- 用户不能关注自己。
+- 关注/取消关注需要登录。
+- 关注操作需要速率限制。
+
+接口：
+
+- `POST /api/profiles/:profileSlug/follow`
+- `DELETE /api/profiles/:profileSlug/follow`
+- `GET /api/profiles/:profileSlug/followers`
+- `GET /api/profiles/:profileSlug/following`
+
+### 3.6 `media`
+
+负责头像、背景图、留言图片/GIF。
+
+要求：
+
+- 前端只做体验校验。
+- 后端重新校验真实 MIME、大小、扩展名、像素数量。
+- 文件名不可信，服务端生成对象 key。
+- 审核通过前不公开读取。
+- 头像和背景图也必须走审核链路。
+
+### 3.7 `moderation`
+
+负责文本、图片、资料和媒体审核。
+
+覆盖：
+
+- 留言正文。
+- 回复正文。
+- 昵称。
+- 简介。
+- 头像。
+- 背景图。
+- 留言附件。
+
+规则：
+
+- 命中严重违规直接拒绝。
+- 不确定内容进入人工复核。
+- 审核服务异常时不自动放行。
+
+### 3.8 `report`
+
+负责举报、处理、申诉。
+
+要求：
+
+- 同一主体对同一目标不能重复刷举报。
+- 举报原因使用固定枚举，支持补充说明。
+- 管理员处理记录进入审计日志。
+
+### 3.9 `admin`
+
+负责题库、内容审核、用户资料、举报处理、资格撤销、配置和审计日志。
+
+管理员安全模型：
+
+- 首期仍可保留本地开发管理员入口，但不得作为生产方案。
+- 正式方案使用 owner、Passkey、MFA、管理员网络授权和审计日志。
+- 高风险操作要求近期再验证。
+
+### 3.10 `settings`
+
+负责站点配置。
+
+可配置项：
+
+- 首页 tabs。
+- 是否禁止联系方式。
+- 是否禁止二维码。
+- 是否启用个人主页背景图。
+- 是否启用关注。
+- 审核阈值。
+- 上传限制。
+
+## 4. 前端架构
+
+前端目录建议：
+
+```text
+src/
+  app/
+    routes.ts
+    AppShell.tsx
+  features/
+    auth/
+    quiz/
+    wall/
+    profile/
+    follow/
+    admin/
+  shared/
+    api/
+    ui/
+    hooks/
+    types/
+```
+
+原则：
+
+- 页面组件只负责流程和布局。
+- API 调用集中在 `shared/api`。
+- 用户资料、关注、留言墙不共享内部状态结构，通过清晰接口通信。
+- 避免继续扩大单个 `App.tsx`。
+
+## 5. 后端架构
+
+后端目录建议：
+
+```text
+src/
+  app.ts
+  modules/
+    auth/
+    access/
+    community/
+    profile/
+    follow/
+    media/
+    moderation/
+    report/
+    admin/
+    settings/
+  shared/
+    http/
+    security/
+    repositories/
+    errors/
+```
+
+原则：
+
+- 路由层只做输入输出。
+- 业务规则进入 service。
+- 数据访问走 repository interface。
+- 本地开发可使用 `LocalRepository`。
+- 生产部署使用 `ProductionRepository`，对接持久化数据库。
+
+## 6. 安全设计
+
+### 6.1 Google OAuth
+
+- 使用授权码流程。
+- `state` 绑定登录意图、会话和随机数。
+- callback 校验 `state` 后再换 token。
+- 只请求 `openid email profile`。
+- 不把 access token、refresh token、id token 暴露给前端。
+
+### 6.2 Cookie 和 CSRF
+
+- 本地开发可使用非 Secure Cookie。
+- 生产环境必须启用 `HttpOnly`、`Secure`、`SameSite=Lax` 或更严格策略。
+- 所有写请求加入 CSRF token 或 Origin/Referer 校验。
+- 管理员写操作加入幂等键。
+
+### 6.3 业务防刷
+
+- 登录、关注、点赞、举报、发帖、回复、上传均需要限流。
+- 点赞、举报、关注使用数据库唯一约束，不能只依赖前端状态。
+
+### 6.4 内容安全
+
+- 用户输入禁止直接渲染 HTML。
+- 昵称、简介、正文长度限制。
+- 联系方式、二维码、敏感词进入审核或拒绝。
+- 头像和背景图必须审核。
+
+## 7. 数据模型草案
+
+核心表：
+
+- `users`
+- `profiles`
+- `auth_accounts`
+- `access_qualifications`
+- `quiz_attempts`
+- `quiz_instances`
+- `messages`
+- `replies`
+- `reactions`
+- `follows`
+- `media_assets`
+- `moderation_jobs`
+- `moderation_decisions`
+- `reports`
+- `admin_audit_logs`
+- `site_settings`
+
+关键约束：
+
+- `profiles.profile_slug` 唯一。
+- `follows(follower_profile_id, following_profile_id)` 唯一。
+- `reactions(subject_id, message_id, reaction_type)` 唯一。
+- `reports(subject_id, target_type, target_id)` 可按策略限制唯一或限频。
+
+## 8. 分阶段实施
+
+### 第一阶段
+
+- 设计文档和实施计划。
+- 新项目代码统一写入 `C:\Users\27793\Documents\Codex\cityu 2.0`。
+- 建立模块化目录。
+- Google OAuth 本地骨架。
+- 登录页替换为 Google 登录。
+- 个人主页基础页：资料、数据、用户内容流。
+- 关注/取消关注和计数。
+
+### 第二阶段
+
+- 头像和背景图上传审核。
+- 粉丝/关注列表页。
+- Secure Cookie、CSRF、幂等键。
+- 点赞/举报/关注唯一约束。
+- 管理后台用户页和举报页。
+
+### 第三阶段
+
+- 拉黑、隐藏、隐私设置。
+- 主页动态聚合。
+- 更完整的审核后台。
+- owner、Passkey、MFA、管理员网络授权。
+
+## 9. 验收标准
+
+- Google OAuth 本地流程可以完成登录并创建本站 session。
+- 邮箱验证码入口不再作为主登录入口。
+- 未登录用户不能关注、编辑资料或发布内容。
+- `/me` 显示当前用户主页。
+- `/u/:profileSlug` 显示公开主页。
+- 关注关系防重复。
+- 用户邮箱不在公开 API 响应中出现。
+- 头像、背景图、简介和昵称有审核入口或审核状态。
+- 所有新增代码和文档都位于 `C:\Users\27793\Documents\Codex\cityu 2.0`。
+
+## 10. 待用户确认
+
+- 是否完全删除邮箱验证码代码，还是先隐藏入口并保留回滚备用。
+- Google 在部分网络不可用的风险是否接受。
+- 个人主页是否允许公开展示关注/粉丝列表。
+- 头像和背景图是否第一阶段就启用，还是第二阶段启用。
