@@ -1,25 +1,6 @@
-const navItems = ["答题准入", "留言墙", "个人主页", "安全"];
+import { CommunityPrototype } from "./community-prototype";
 
-const posts = [
-  {
-    name: "CityU 同学",
-    time: "刚刚",
-    text: "想找一起复习和交流课程资料的人，先通过答题再加入公开留言墙。",
-    meta: "12 赞 · 3 回复",
-  },
-  {
-    name: "濠校匯审核",
-    time: "今日",
-    text: "头像、简介、图片和留言都会进入审核流程，公开内容先安全再展示。",
-    meta: "审核中 · 可举报",
-  },
-  {
-    name: "个人主页预览",
-    time: "本周",
-    text: "主页会展示昵称、简介、关注、粉丝和公开内容流，不公开登录邮箱。",
-    meta: "主页 · 关注",
-  },
-];
+const navItems = ["答题准入", "留言墙", "个人主页", "安全"];
 
 const safeguards = [
   "Google 和 Microsoft 登录只用于身份认证",
@@ -78,57 +59,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="band" id="答题准入">
-        <div className="sectionHeader">
-          <p className="eyebrow">Admission</p>
-          <h2>答题准入</h2>
-          <p>
-            准入逻辑由服务端执行，用户完成题目后才能发布内容。这样可以减少无关流量和自动化滥用。
-          </p>
-        </div>
-        <div className="steps" aria-label="准入流程">
-          <div>
-            <span>01</span>
-            <h3>登录身份</h3>
-            <p>支持 Google 和 Microsoft 登录，浏览器只接收本站 session。</p>
-          </div>
-          <div>
-            <span>02</span>
-            <h3>完成答题</h3>
-            <p>题目、判分和资格签发都在服务端完成。</p>
-          </div>
-          <div>
-            <span>03</span>
-            <h3>进入社区</h3>
-            <p>通过后可以留言、回复、关注和维护个人主页。</p>
-          </div>
-        </div>
-      </section>
-
-      <section className="wall" id="留言墙">
-        <div className="sectionHeader">
-          <p className="eyebrow">Message wall</p>
-          <h2>留言墙预览</h2>
-          <p>首期保留文字、Emoji、图片/GIF 元数据、点赞、一级回复和举报。</p>
-        </div>
-        <div className="postList">
-          {posts.map((post) => (
-            <article className="post" key={post.name}>
-              <div className="avatar" aria-hidden="true">
-                {post.name.slice(0, 1)}
-              </div>
-              <div>
-                <div className="postTop">
-                  <h3>{post.name}</h3>
-                  <span>{post.time}</span>
-                </div>
-                <p>{post.text}</p>
-                <small>{post.meta}</small>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
+      <CommunityPrototype />
 
       <section className="profileBand" id="个人主页">
         <div className="profileCard">

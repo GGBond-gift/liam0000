@@ -34,8 +34,11 @@ test("server-renders the haoxiaohui landing page", async () => {
   assert.match(html, /<html lang="zh-Hans">/i);
   assert.match(html, /<title>濠校匯<\/title>/i);
   assert.match(html, /答题准入/);
-  assert.match(html, /留言墙预览/);
+  assert.match(html, /留言墙/);
   assert.match(html, /个人主页/);
+  assert.match(html, /准入答题/);
+  assert.match(html, /发布留言/);
+  assert.match(html, /待审核/);
   assert.match(html, /使用 Google 登录/);
   assert.match(html, /使用 Microsoft 登录/);
   assert.match(html, /Microsoft 登录只用于身份认证/);

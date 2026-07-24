@@ -202,8 +202,7 @@ h3 {
   background: #7be0b3;
 }
 
-.band,
-.wall,
+.prototypeShell,
 .profileBand,
 .security,
 .login {
@@ -223,13 +222,14 @@ h3 {
   line-height: 1.7;
 }
 
-.steps {
+.prototypeGrid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 0.8fr);
+  gap: 16px;
 }
 
-.steps div,
+.quizPanel,
+.messageComposer,
 .post,
 .security li,
 .login {
@@ -237,24 +237,107 @@ h3 {
   background: var(--white);
 }
 
-.steps div {
+.quizPanel,
+.messageComposer {
   padding: 24px;
 }
 
-.steps span {
-  display: inline-block;
-  margin-bottom: 34px;
+.panelTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.panelTop h3 {
+  margin: 0;
+}
+
+.panelTop span {
+  border: 1px solid var(--line);
+  padding: 6px 10px;
   color: var(--blue);
   font-weight: 900;
 }
 
-.steps p,
+.quizQuestion {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 0;
+  padding: 18px 0;
+}
+
+.quizQuestion legend,
+.messageComposer label {
+  color: var(--ink);
+  font-weight: 900;
+}
+
+.quizQuestion label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.messageComposer label {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.messageComposer input,
+.messageComposer textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  padding: 12px;
+}
+
+.messageComposer textarea {
+  resize: vertical;
+}
+
+.messageComposer input:disabled,
+.messageComposer textarea:disabled,
+.messageComposer button:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+.quizPanel button,
+.messageComposer button {
+  min-height: 44px;
+  border: 0;
+  background: var(--green);
+  color: var(--white);
+  font: inherit;
+  font-weight: 900;
+  padding: 12px 18px;
+}
+
+.formStatus {
+  margin: 14px 0 0;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.formStatus.success {
+  color: var(--green-dark);
+  font-weight: 900;
+}
+
 .post p {
   color: var(--muted);
   line-height: 1.65;
 }
 
-.wall {
+.prototypeShell {
   background: #eef3ef;
 }
 
@@ -262,6 +345,10 @@ h3 {
   display: grid;
   gap: 14px;
   max-width: 920px;
+}
+
+.livePosts {
+  margin-top: 20px;
 }
 
 .post {
@@ -359,7 +446,7 @@ h3 {
 
 @media (max-width: 820px) {
   .heroGrid,
-  .steps,
+  .prototypeGrid,
   .security ul,
   .profileBody {
     grid-template-columns: 1fr;
