@@ -288,6 +288,57 @@ Foundation 文档强调正确 HTML 结构、标签、图片 `alt`、不要只依
 - Foundation XY Grid：https://get.foundation/sites/docs/xy-grid.html
 - Foundation Forms：https://get.foundation/sites/docs/forms.html
 
+## 4.2 Web Development Resources 启发的资源与质量门禁
+
+参考 `markodenic/web-development-resources`，濠校匯不把外部资源清单当作依赖清单，而是把它转化为前端、内容、安全和上线前的检查框架。该仓库覆盖托管、学习平台、图片、视频、插画、图标、字体、配色、UI 灵感、可访问性工具、文档、动画、图表、浏览器扩展、网站优化工具、模板、组件库和可持续性等类别；濠校匯应把这些类别映射成项目内可执行的工程准则。
+
+### 资源选型原则
+
+- 只引入能直接服务首期目标的资源，避免为了“资源丰富”增加依赖面。
+- 图片、图标、字体、插画和动效资源必须确认授权、体积、可替代方案和本地降级策略。
+- UI 组件库只作为参考，不在首期同时混用多个组件体系。
+- 在线工具产出的 CSS、图标、模板或配置必须经过代码审查后再进入仓库。
+- 第三方脚本默认不直接嵌入页面；确需使用时必须评估隐私、性能、CSP 和供应链风险。
+
+### 前端质量门禁
+
+每个主要页面在进入实现验收前，应按以下维度检查：
+
+- 响应式：移动端、平板和桌面均能完成登录、答题、发帖、查看主页、关注和举报。
+- 可访问性：表单标签、按钮可读名称、键盘焦点、图片 `alt`、颜色对比和错误提示完整。
+- 性能：首屏资源体积可控，头像和背景图使用压缩与尺寸限制，非关键动效延迟加载。
+- SEO 和分享：公开主页应有稳定标题、描述和规范链接；私密信息不得进入 meta。
+- 浏览器兼容：至少覆盖 Chromium 系浏览器和移动端 WebView 的核心流程。
+- 文案一致：遵循本设计的 `留言`、`回复`、`主页`、`关注` 等统一命名。
+
+### 后端与安全质量门禁
+
+资源清单类项目容易引入大量外链和内容输入，濠校匯必须反向收紧服务端边界：
+
+- 所有外部 URL 只作为文本数据保存，不自动抓取、不自动嵌入、不绕过审核。
+- 用户提交的链接、图片、昵称、简介和留言必须进入统一校验与审核流程。
+- 管理端添加资源、审核内容或修改配置必须写入审计日志。
+- 外链展示必须加 `rel="noopener noreferrer"`，新窗口打开不允许获得 opener。
+- Markdown 或富文本若后续启用，必须服务端白名单清洗；不能信任前端预览结果。
+- 资源健康检查、链接探测或截图服务如需上线，必须先询问用户，因为它可能产生网络请求、费用、隐私和滥用风险。
+
+### 工程流程借鉴
+
+该仓库使用脚本从 Markdown 生成页面，并用链接检查脚本识别跳转和失效链接。濠校匯可借鉴流程，不照搬实现：
+
+- 文案和资源清单优先写成结构化 Markdown 或配置，再由前端渲染。
+- 对公开链接建立定期人工或脚本检查流程，但生产网络探测需用户批准。
+- 对用户可见资源建立“来源、用途、授权、体积、审核状态”记录。
+- 对外部资源新增采用单项变更、短说明、人工复核，避免批量低质量导入。
+
+### 引用来源
+
+- Web Development Resources 仓库：https://github.com/markodenic/web-development-resources
+- 资源清单：https://github.com/markodenic/web-development-resources/blob/main/list/README.md
+- 构建脚本：https://github.com/markodenic/web-development-resources/blob/main/scripts/build-list.js
+- 链接检查脚本：https://github.com/markodenic/web-development-resources/blob/main/scripts/check-redirects.js
+- 贡献准则：https://github.com/markodenic/web-development-resources/blob/main/CONTRIBUTING.md
+
 ## 5. 后端架构
 
 后端目录建议：

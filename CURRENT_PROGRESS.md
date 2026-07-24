@@ -17,6 +17,8 @@
 
 ## 最新进展
 
+- 已学习 `markodenic/web-development-resources`，并将其资源分类、资源选型、可访问性、性能、SEO、外链安全、Markdown 生成和链接检查流程转化为濠校匯方案中的“资源与质量门禁”。
+- 已在主设计文档中新增 `Web Development Resources 启发的资源与质量门禁`，强调不直接复制资源清单、不新增依赖，优先形成项目内检查准则。
 - 已将“每次有新进展时同步更新 `CURRENT_PROGRESS.md`”写入 `AGENTS.md` 项目备忘录。
 - 已将当前项目根目录记录修正为 `C:\Users\27793\Documents\Codex\cityu 2.0`。
 
