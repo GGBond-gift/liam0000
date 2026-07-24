@@ -1,0 +1,15 @@
+*.vmdk
+*.vmx
+*.vmxf
+*.vmsd
+*.nvram
+*.scoreboard
+*.log
+node_modules/
+.wrangler/
+.next/
+dist/
+haoxiaohui-site/node_modules/
+haoxiaohui-site/.wrangler/
+haoxiaohui-site/.next/
+haoxiaohui-site/dist/

@@ -17,6 +17,11 @@
 
 ## 最新进展
 
+- 2026-07-24 16:56：用户要求从 0 开始部署，不沿用上一版；已在 `C:\Users\27793\Documents\Codex\cityu 2.0\haoxiaohui-site` 创建全新 Sites/Vinext 源码。
+- 用户确认程序部署在 VS Code 当前项目内；后续以 `C:\Users\27793\Documents\Codex\cityu 2.0\haoxiaohui-site` 作为新站源码、构建、测试和部署目录。
+- 新站首版内容覆盖濠校匯首页、答题准入、留言墙预览、个人主页、安全边界、Google/Microsoft 登录方案说明。
+- 新站本地验证已通过：`npm.cmd test` 完成构建并通过 2 个 HTML 渲染测试。
+- 已创建新的 Sites 项目 `濠校匯 2.0`，不复用旧项目版本；生产域名 `wwwhaoxiaohui.com` 当前仍解析到 Cloudflare，后续需要迁移/绑定到新站。
 - 用户确认接入 `Microsoft 登录`，方案已调整为 Google OAuth + Microsoft 登录双认证入口。
 - Microsoft 登录首期仅用于身份认证，不申请 Outlook 邮件、日历、联系人或 OneDrive 权限；生产前需确认 Microsoft 租户范围并配置 Microsoft Entra 应用、回调地址和 `MICROSOFT_CLIENT_SECRET`。
 - 已学习 `markodenic/web-development-resources`，并将其资源分类、资源选型、可访问性、性能、SEO、外链安全、Markdown 生成和链接检查流程转化为濠校匯方案中的“资源与质量门禁”。
