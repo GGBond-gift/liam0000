@@ -29,6 +29,9 @@
 - 用户确认：后续按照主方案部署网站，路线为新站源码优先，不沿用旧版实现；按阶段接入答题准入、Google/Microsoft 登录、个人主页、留言墙、审核后台、Secure Cookie、CSRF、持久化数据层和上传审核。
 - 2026-07-24 18:30：已按 TDD 推进方案第一段功能，新增答题准入核心逻辑、互动答题区、准入后留言发布表单和待审核留言展示。当前仍为公开原型，页面明确提示生产版会把答题判分、资格签发和留言提交迁到服务端执行。
 - 新增验证：`npm.cmd test` 已通过，包含 3 个准入/留言核心测试和 2 个服务端 HTML 渲染测试。
+- 2026-07-24 18:29：已部署 Sites 版本 2，默认公开地址 `https://haoxiaohui-2.lirunjin0521.chatgpt.site` 匿名访问返回 200，页面包含“准入答题”“发布留言”“待审核”等新增功能文案。
+- `wwwhaoxiaohui.com` 仍返回 404，原因是 Cloudflare DNS TXT 仍为旧值 `openai-site-verification=oMNkY46yzwE6jmlvOvqSH4-JkqJP5BUd52fK3unTs00`；需要改为新值 `openai-site-verification=L9LKkGwoj4hO9qWb4tZ2K8rH7UetIPDx2sy-OCD4jvU` 后再刷新 Sites 验证。
+- Ubuntu 虚拟机已同步最新源码副本到 `/home/liam0000/haoxiaohui-site-20260724182923`。
 - 用户确认接入 `Microsoft 登录`，方案已调整为 Google OAuth + Microsoft 登录双认证入口。
 - Microsoft 登录首期仅用于身份认证，不申请 Outlook 邮件、日历、联系人或 OneDrive 权限；生产前需确认 Microsoft 租户范围并配置 Microsoft Entra 应用、回调地址和 `MICROSOFT_CLIENT_SECRET`。
 - 已学习 `markodenic/web-development-resources`，并将其资源分类、资源选型、可访问性、性能、SEO、外链安全、Markdown 生成和链接检查流程转化为濠校匯方案中的“资源与质量门禁”。
