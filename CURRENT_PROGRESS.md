@@ -1,13 +1,24 @@
 # Current Progress
 
-日期：2026-07-23
+日期：2026-07-24
 
 ## 当前运行环境
 
-- VS Code 根目录建议使用：`C:\Users\27793\Documents\Codex\cityu网站\.worktrees\moderation-prototype`
+- VS Code 和本项目根目录统一使用：`C:\Users\27793\Documents\Codex\cityu 2.0`
 - 本地前端已按项目脚本启动：`http://localhost:5173`
 - 本地 API 已按项目脚本启动：`http://localhost:8787`
 - API 健康检查此前返回：`{"data":{"status":"ok"}}`
+
+## 进展记录规则
+
+- 每次有新进展时，同步更新本文件。
+- 记录范围包括：已完成事项、关键设计决策、验证结果、遗留风险和下一步。
+- 所有与本网站有关的前端、后端、配置、脚本、文档和运行资产，默认记录并维护在 `C:\Users\27793\Documents\Codex\cityu 2.0`。
+
+## 最新进展
+
+- 已将“每次有新进展时同步更新 `CURRENT_PROGRESS.md`”写入 `AGENTS.md` 项目备忘录。
+- 已将当前项目根目录记录修正为 `C:\Users\27793\Documents\Codex\cityu 2.0`。
 
 ## 已完成分析
 
