@@ -3,7 +3,7 @@
 - 状态：待用户复核
 - 日期：2026-07-24
 - 适用目录：`C:\Users\27793\Documents\Codex\cityu 2.0`
-- 目标：在现有留言墙目标上，吸收 `socialuni` 的模块化社交产品思路，加入 Google OAuth 登录、社交主页型个人主页，并明确前后端、安全和分阶段实现边界。
+- 目标：在现有留言墙目标上，吸收 `socialuni` 的模块化社交产品思路，加入 Google OAuth 和 Microsoft 登录、社交主页型个人主页，并明确前后端、安全和分阶段实现边界。
 
 ## 1. 背景
 
@@ -15,7 +15,7 @@
 
 ### 2.1 首期包含
 
-- Google OAuth 替代邮箱验证码登录。
+- Google OAuth 和 Microsoft 登录替代邮箱验证码登录。
 - 答题准入保持服务端强制执行。
 - 留言墙继续支持文字、Emoji、图片/GIF 元数据预览、点赞、一级回复和举报。
 - 新增社交主页型个人主页。
@@ -37,12 +37,14 @@
 
 ### 3.1 `auth`
 
-负责 Google OAuth 登录、本站会话、退出、当前用户状态。
+负责 Google OAuth、Microsoft 登录、本站会话、退出、当前用户状态。
 
 核心接口：
 
 - `GET /api/auth/google/start`
 - `GET /api/auth/google/callback`
+- `GET /api/auth/microsoft/start`
+- `GET /api/auth/microsoft/callback`
 - `POST /api/auth/logout`
 - `GET /api/auth/status`
 
@@ -50,10 +52,13 @@
 
 - 使用 OAuth Web Server 授权码流程。
 - `state` 必须由服务端生成，强随机、短有效期、一次性使用。
-- Google token 只在服务端处理。
+- Google 和 Microsoft token 只在服务端处理。
 - 浏览器只保存本站自己的 HttpOnly session Cookie。
 - scope 使用最小权限：`openid email profile`。
 - `GOOGLE_CLIENT_SECRET` 只能放服务端环境变量或平台密钥，不进前端、不进 Git。
+- `MICROSOFT_CLIENT_SECRET` 只能放服务端环境变量或平台密钥，不进前端、不进 Git。
+- Microsoft 登录只用于身份认证，不申请 Outlook 邮件、日历、联系人或 OneDrive 读写权限。
+- Microsoft 租户范围生产前必须确认：`consumers` 仅个人 Microsoft/Outlook 账号，`organizations` 仅工作或学校账号，`common` 同时允许个人和组织账号。
 
 ### 3.2 `access`
 
@@ -374,13 +379,25 @@ src/
 
 ## 6. 安全设计
 
-### 6.1 Google OAuth
+### 6.1 Google OAuth 和 Microsoft 登录
 
 - 使用授权码流程。
 - `state` 绑定登录意图、会话和随机数。
 - callback 校验 `state` 后再换 token。
 - 只请求 `openid email profile`。
 - 不把 access token、refresh token、id token 暴露给前端。
+- Microsoft 登录走 Microsoft identity platform v2.0 授权码流程。
+- Microsoft 授权请求建议使用 PKCE；如果后端作为 confidential web app 使用 client secret，secret 只能保存在服务端。
+- Microsoft `email` claim 可能不存在，服务端必须支持用稳定 provider subject 建立账号，邮箱只作为可选资料。
+- `auth_accounts` 必须记录 `provider`、`provider_subject`、`user_id`、`email_snapshot`、`linked_at`，并设置 `provider + provider_subject` 唯一约束。
+- 同一用户后续绑定 Google 和 Microsoft 时，必须走已登录状态下的账号绑定流程，不能只靠邮箱自动合并。
+- Microsoft Graph 邮件、日历、联系人、文件权限不进入首期登录范围；若后续需要 Outlook 邮箱或日历功能，必须单独设计、单独授权、单独询问用户风险。
+
+官方参考：
+
+- Microsoft identity platform authorization code flow：https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow
+- Microsoft identity platform OpenID Connect scopes：https://learn.microsoft.com/en-us/entra/identity-platform/scopes-oidc
+- Microsoft Graph user resource：https://learn.microsoft.com/en-us/graph/api/resources/user?view=graph-rest-1.0
 
 ### 6.2 Cookie 和 CSRF
 
@@ -437,7 +454,8 @@ src/
 - 新项目代码统一写入 `C:\Users\27793\Documents\Codex\cityu 2.0`。
 - 建立模块化目录。
 - Google OAuth 本地骨架。
-- 登录页替换为 Google 登录。
+- Microsoft 登录本地骨架。
+- 登录页替换为 `使用 Google 登录` 和 `使用 Microsoft 登录` 双入口。
 - 个人主页基础页：资料、数据、用户内容流。
 - 关注/取消关注和计数。
 
@@ -459,6 +477,7 @@ src/
 ## 9. 验收标准
 
 - Google OAuth 本地流程可以完成登录并创建本站 session。
+- Microsoft 登录本地流程可以完成登录并创建本站 session。
 - 邮箱验证码入口不再作为主登录入口。
 - 未登录用户不能关注、编辑资料或发布内容。
 - `/me` 显示当前用户主页。
@@ -472,5 +491,6 @@ src/
 
 - 是否完全删除邮箱验证码代码，还是先隐藏入口并保留回滚备用。
 - Google 在部分网络不可用的风险是否接受。
+- Microsoft 登录生产租户范围：只允许个人 Outlook/Microsoft 账号、只允许工作/学校账号，还是两者都允许。
 - 个人主页是否允许公开展示关注/粉丝列表。
 - 头像和背景图是否第一阶段就启用，还是第二阶段启用。

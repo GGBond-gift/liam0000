@@ -17,6 +17,8 @@
 
 ## 最新进展
 
+- 用户确认接入 `Microsoft 登录`，方案已调整为 Google OAuth + Microsoft 登录双认证入口。
+- Microsoft 登录首期仅用于身份认证，不申请 Outlook 邮件、日历、联系人或 OneDrive 权限；生产前需确认 Microsoft 租户范围并配置 Microsoft Entra 应用、回调地址和 `MICROSOFT_CLIENT_SECRET`。
 - 已学习 `markodenic/web-development-resources`，并将其资源分类、资源选型、可访问性、性能、SEO、外链安全、Markdown 生成和链接检查流程转化为濠校匯方案中的“资源与质量门禁”。
 - 已在主设计文档中新增 `Web Development Resources 启发的资源与质量门禁`，强调不直接复制资源清单、不新增依赖，优先形成项目内检查准则。
 - 已将“每次有新进展时同步更新 `CURRENT_PROGRESS.md`”写入 `AGENTS.md` 项目备忘录。
@@ -48,17 +50,21 @@
 
 ## 新认证方向
 
-- 用户确认：使用 Google OAuth 替代邮箱验证码登录。
+- 用户确认：使用 Google OAuth 和 Microsoft 登录替代邮箱验证码登录。
 - 设计方向：
-  - 前端登录页以“使用 Google 登录”为主入口。
+  - 前端登录页以“使用 Google 登录”和“使用 Microsoft 登录”为主入口。
   - 后端新增 `GET /api/auth/google/start` 和 `GET /api/auth/google/callback`。
+  - 后端新增 `GET /api/auth/microsoft/start` 和 `GET /api/auth/microsoft/callback`。
   - 使用 OAuth Web Server 授权码流程。
   - 服务端生成并校验强随机 `state`，防止 CSRF。
   - 使用最小 scope：`openid email profile`。
-  - Google token 只在服务端处理；浏览器只接收本站自己的 HttpOnly session Cookie。
+  - Google 和 Microsoft token 只在服务端处理；浏览器只接收本站自己的 HttpOnly session Cookie。
+  - Microsoft 登录首期不读取 Outlook 邮件或日历。
 - 风险：
   - Google 在部分目标网络环境可能不可用。
+  - Microsoft 登录生产租户范围尚待确认：个人 Microsoft/Outlook 账号、工作/学校账号，或两者都允许。
   - 生产接入需要 Google Cloud OAuth Client、回调地址和 `GOOGLE_CLIENT_SECRET`。
+  - 生产接入 Microsoft 登录需要 Microsoft Entra 应用注册、回调地址和 `MICROSOFT_CLIENT_SECRET`。
   - 正式配置生产密钥、外部服务和公网回调前必须再次询问用户并说明风险。
 
 ## 下一步建议
