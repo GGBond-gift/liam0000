@@ -22,6 +22,11 @@
 - 新站首版内容覆盖濠校匯首页、答题准入、留言墙预览、个人主页、安全边界、Google/Microsoft 登录方案说明。
 - 新站本地验证已通过：`npm.cmd test` 完成构建并通过 2 个 HTML 渲染测试。
 - 已创建新的 Sites 项目 `濠校匯 2.0`，不复用旧项目版本；生产域名 `wwwhaoxiaohui.com` 当前仍解析到 Cloudflare，后续需要迁移/绑定到新站。
+- 2026-07-24 17:03：新站已部署成功，默认公开地址为 `https://haoxiaohui-2.lirunjin0521.chatgpt.site`，匿名访问返回 200 并包含“从零部署”“留言墙预览”“使用 Microsoft 登录”等新站内容。
+- 已将 `wwwhaoxiaohui.com` 从旧 Sites 项目解绑并添加到新 Sites 项目；Sites 侧 Cloudflare 主机和 SSL 已 active，但 OpenAI 站点验证仍 pending。
+- 当前 `wwwhaoxiaohui.com` 匿名访问返回 404，待在 Cloudflare DNS 更新 TXT：`_openai-site-verification.wwwhaoxiaohui.com = openai-site-verification=L9LKkGwoj4hO9qWb4tZ2K8rH7UetIPDx2sy-OCD4jvU` 后刷新验证。
+- 2026-07-24 17:10：Ubuntu 虚拟机内已安装并启动 VS Code，已将新站源码复制到 `/home/liam0000/haoxiaohui-site-20260724170907` 并用 VS Code 打开。
+- 用户确认：后续按照主方案部署网站，路线为新站源码优先，不沿用旧版实现；按阶段接入答题准入、Google/Microsoft 登录、个人主页、留言墙、审核后台、Secure Cookie、CSRF、持久化数据层和上传审核。
 - 用户确认接入 `Microsoft 登录`，方案已调整为 Google OAuth + Microsoft 登录双认证入口。
 - Microsoft 登录首期仅用于身份认证，不申请 Outlook 邮件、日历、联系人或 OneDrive 权限；生产前需确认 Microsoft 租户范围并配置 Microsoft Entra 应用、回调地址和 `MICROSOFT_CLIENT_SECRET`。
 - 已学习 `markodenic/web-development-resources`，并将其资源分类、资源选型、可访问性、性能、SEO、外链安全、Markdown 生成和链接检查流程转化为濠校匯方案中的“资源与质量门禁”。
