@@ -1,6 +1,16 @@
 import { buildOutlookMailTestRouteResponse } from "../../../../mail-core.mjs";
 
 export async function POST(request: Request) {
+  const env = readProcessEnv();
+  const internalRouteToken = request.headers.get("x-outlook-mail-test-token");
+
+  if (
+    env.NODE_ENV === "production" ||
+    internalRouteToken !== env.OUTLOOK_MAIL_TEST_ROUTE_TOKEN
+  ) {
+    return new Response("Not found", { status: 404 });
+  }
+
   let body: Record<string, unknown>;
 
   try {
@@ -11,8 +21,9 @@ export async function POST(request: Request) {
 
   try {
     const result = await buildOutlookMailTestRouteResponse({
-      env: readProcessEnv(),
+      env,
       body,
+      internalRouteToken,
       fetchToken: fetchOutlookToken,
       sendMail: sendOutlookMail,
       now: Date.now(),

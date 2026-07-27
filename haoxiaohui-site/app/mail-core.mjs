@@ -149,11 +149,13 @@ export function createMailAuditRecord({
 export async function buildOutlookMailTestRouteResponse({
   env = {},
   body = {},
+  internalRouteToken,
   fetchToken,
   sendMail,
   now,
 }) {
   const requiredEnvValues = [
+    env.OUTLOOK_MAIL_TEST_ROUTE_TOKEN,
     env.MICROSOFT_TENANT_ID,
     env.MICROSOFT_MAIL_CLIENT_ID,
     env.MICROSOFT_MAIL_CLIENT_SECRET,
@@ -161,7 +163,9 @@ export async function buildOutlookMailTestRouteResponse({
   ];
 
   if (
+    env.NODE_ENV === "production" ||
     env.ENABLE_OUTLOOK_MAIL_TEST_ROUTE !== "true" ||
+    internalRouteToken !== env.OUTLOOK_MAIL_TEST_ROUTE_TOKEN ||
     requiredEnvValues.some((value) => typeof value !== "string" || value.length === 0)
   ) {
     return { status: 404, body: "Not found" };

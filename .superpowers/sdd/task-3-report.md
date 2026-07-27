@@ -45,3 +45,25 @@ Complete.
 None within Task 3. With the explicit development flag and valid mail
 environment values, this route intentionally sends a real email; production
 enablement remains outside this task.
+
+## Reviewer Fix
+
+- The core helper now returns `404` before invoking `fetchToken` or `sendMail`
+  when `NODE_ENV === "production"`, even if the enable flag and all mail
+  settings are present.
+- Both the route and the core helper require a matching development-only
+  `OUTLOOK_MAIL_TEST_ROUTE_TOKEN`; the route reads it only from the
+  `x-outlook-mail-test-token` request header and rejects missing or mismatched
+  tokens before parsing JSON.
+- `tests/rendered-html.test.mjs` now confirms that the internal mail test route
+  is not present in the public homepage HTML.
+
+## Reviewer Fix Verification
+
+- RED: `node --test tests/mail-core.test.mjs` failed as expected before the
+  change because a production-like configuration returned `202` rather than
+  `404`.
+- GREEN: `node --test tests/mail-core.test.mjs` passed 8/8, including the
+  production-like regression with zero token and send stub calls.
+- Full: `npm.cmd test` built successfully and passed 17/17 tests.
+- `git diff --check` passed after the reviewer fix.

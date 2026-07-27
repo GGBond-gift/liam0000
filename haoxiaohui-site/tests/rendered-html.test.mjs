@@ -48,6 +48,7 @@ test("server-renders the haoxiaohui landing page", async () => {
   );
   assert.match(html, /Microsoft 登录只用于身份认证/);
   assert.doesNotMatch(html, /Mail\.Read|Calendars\.Read|Contacts\.Read|Files\.Read/);
+  assert.doesNotMatch(html, /\/api\/internal\/mail\/send-test/);
   assert.doesNotMatch(html, /codex-preview|Your site is taking shape|SkeletonPreview/i);
 });
 
