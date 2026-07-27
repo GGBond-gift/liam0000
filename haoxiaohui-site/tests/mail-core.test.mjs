@@ -151,10 +151,44 @@ test("keeps the internal mail test route disabled in production without network 
   assert.equal(sendMailCalls, 0);
 });
 
+test("keeps the internal mail test route disabled outside explicit local development without network calls", async () => {
+  for (const testRouteEnv of [undefined, "staging", "preview", "production"]) {
+    let fetchTokenCalls = 0;
+    let sendMailCalls = 0;
+
+    const disabled = await buildOutlookMailTestRouteResponse({
+      env: {
+        OUTLOOK_MAIL_TEST_ROUTE_ENV: testRouteEnv,
+        ENABLE_OUTLOOK_MAIL_TEST_ROUTE: "true",
+        OUTLOOK_MAIL_TEST_ROUTE_TOKEN: "test-route-token",
+        MICROSOFT_TENANT_ID: "tenant",
+        MICROSOFT_MAIL_CLIENT_ID: "client",
+        MICROSOFT_MAIL_CLIENT_SECRET: "secret",
+        OUTLOOK_SENDER_USER_ID: "sender",
+      },
+      internalRouteToken: "test-route-token",
+      body: { to: "student@example.com", templateId: "review_result" },
+      fetchToken: async () => {
+        fetchTokenCalls += 1;
+        return "stub-token";
+      },
+      sendMail: async () => {
+        sendMailCalls += 1;
+        return "stub-message-id";
+      },
+    });
+
+    assert.equal(disabled.status, 404, `expected ${testRouteEnv ?? "unset"} to be disabled`);
+    assert.match(disabled.body, /Not found/);
+    assert.equal(fetchTokenCalls, 0);
+    assert.equal(sendMailCalls, 0);
+  }
+});
+
 test("builds a safe development mail send response with stubbed dependencies", async () => {
   const sent = await buildOutlookMailTestRouteResponse({
     env: {
-      NODE_ENV: "test",
+      OUTLOOK_MAIL_TEST_ROUTE_ENV: "local-development",
       ENABLE_OUTLOOK_MAIL_TEST_ROUTE: "true",
       OUTLOOK_MAIL_TEST_ROUTE_TOKEN: "test-route-token",
       MICROSOFT_TENANT_ID: "tenant",

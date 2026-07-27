@@ -5,7 +5,7 @@ export async function POST(request: Request) {
   const internalRouteToken = request.headers.get("x-outlook-mail-test-token");
 
   if (
-    env.NODE_ENV === "production" ||
+    env.OUTLOOK_MAIL_TEST_ROUTE_ENV !== "local-development" ||
     internalRouteToken !== env.OUTLOOK_MAIL_TEST_ROUTE_TOKEN
   ) {
     return new Response("Not found", { status: 404 });

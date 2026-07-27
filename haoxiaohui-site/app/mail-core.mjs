@@ -163,7 +163,7 @@ export async function buildOutlookMailTestRouteResponse({
   ];
 
   if (
-    env.NODE_ENV === "production" ||
+    env.OUTLOOK_MAIL_TEST_ROUTE_ENV !== "local-development" ||
     env.ENABLE_OUTLOOK_MAIL_TEST_ROUTE !== "true" ||
     internalRouteToken !== env.OUTLOOK_MAIL_TEST_ROUTE_TOKEN ||
     requiredEnvValues.some((value) => typeof value !== "string" || value.length === 0)
