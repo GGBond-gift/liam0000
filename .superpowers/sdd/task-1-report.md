@@ -12,7 +12,7 @@ DONE
 
 ## Commit
 
-Pending local commit: `feat: add outlook mail core builders`
+Implementation commit: `5659a9e` (`feat: add outlook mail core builders`).
 
 ## Tests
 

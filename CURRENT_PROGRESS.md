@@ -16,6 +16,7 @@
 - 所有与本网站有关的前端、后端、配置、脚本、文档和运行资产，默认记录并维护在 `C:\Users\27793\Documents\Codex\cityu 2.0`。
 
 ## 最新进展
+- 2026-07-27：已创建本地 commit `5659a9e`（`feat: add outlook mail core builders`）；正在回填报告中的 commit 信息并进行提交后的最终验证。
 - 2026-07-27：Task 1 验证完成：目标测试 3/3 通过，`npm.cmd test` 构建成功且全套 12/12 通过，`git diff --check` 无空白错误；已写入 `.superpowers/sdd/task-1-report.md`，下一步仅提交 Task 1 文件并回填 commit。
 - 2026-07-27：已完成 Task 1 最小实现 `haoxiaohui-site/app/mail-core.mjs`：客户端凭据 token 请求使用 POST 表单 body，Graph sendMail 请求固定为发信接口，收件人统一小写并校验，拒绝 brief 列出的读取 scope；下一步运行测试并做自审。
 - 2026-07-27：开始执行 Outlook/Microsoft Graph 发信骨架 Task 1；已读取任务 brief，保留现有未提交 `.superpowers/` 变更，新增 `haoxiaohui-site/tests/mail-core.test.mjs` 作为 TDD RED 测试；下一步运行指定测试确认缺少 `app/mail-core.mjs`。
