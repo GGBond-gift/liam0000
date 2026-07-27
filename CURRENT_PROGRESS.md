@@ -16,6 +16,9 @@
 - 所有与本网站有关的前端、后端、配置、脚本、文档和运行资产，默认记录并维护在 `C:\Users\27793\Documents\Codex\cityu 2.0`。
 
 ## 最新进展
+- 2026-07-27：Task 1 验证完成：目标测试 3/3 通过，`npm.cmd test` 构建成功且全套 12/12 通过，`git diff --check` 无空白错误；已写入 `.superpowers/sdd/task-1-report.md`，下一步仅提交 Task 1 文件并回填 commit。
+- 2026-07-27：已完成 Task 1 最小实现 `haoxiaohui-site/app/mail-core.mjs`：客户端凭据 token 请求使用 POST 表单 body，Graph sendMail 请求固定为发信接口，收件人统一小写并校验，拒绝 brief 列出的读取 scope；下一步运行测试并做自审。
+- 2026-07-27：开始执行 Outlook/Microsoft Graph 发信骨架 Task 1；已读取任务 brief，保留现有未提交 `.superpowers/` 变更，新增 `haoxiaohui-site/tests/mail-core.test.mjs` 作为 TDD RED 测试；下一步运行指定测试确认缺少 `app/mail-core.mjs`。
 
 - 2026-07-27 10:40：用户已同意 Outlook 邮箱发信设计规格；已按 `superpowers:writing-plans` 写入实施计划 `docs/superpowers/plans/2026-07-27-outlook-mail-send-skeleton.md`，计划范围限定为本地可测试发信骨架、固定模板、收件人校验、审计记录和默认关闭的内部测试路由，不连接真实 Microsoft Graph，不写入生产密钥。
 - 2026-07-27 10:35：用户确认接入 Outlook 邮箱，并接受首期只做“Outlook/Microsoft Graph 发网站通知邮件”的低风险方案；已写入设计文档 `docs/superpowers/specs/2026-07-27-outlook-mail-send-design.md`。
