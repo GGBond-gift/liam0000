@@ -1,5 +1,9 @@
 # Current Progress
 
+- 2026-07-27: Task 2 started; read brief and existing mail module/tests. Scope is fixed template rendering and audit records only, with no real Graph connection, production keys, or routes. Next: run the RED test.
+- 2026-07-27: TDD RED verified with `node --test tests/mail-core.test.mjs`; failure is the expected missing exports for the new Task 2 APIs. Next: add the minimal implementation.
+- 2026-07-27: Task 2 GREEN verified: `node --test tests/mail-core.test.mjs` passes 5/5; `git diff --check` reports no whitespace errors. Implementation uses four fixed templates, HTML-escapes interpolated variables, normalizes audit recipients, and emits no token or secret fields. Next: commit implementation and write the report.
+
 日期：2026-07-24
 
 ## 当前运行环境
@@ -16,6 +20,8 @@
 - 所有与本网站有关的前端、后端、配置、脚本、文档和运行资产，默认记录并维护在 `C:\Users\27793\Documents\Codex\cityu 2.0`。
 
 ## 最新进展
+- 2026-07-27：Task 1 指定 diff 审查完成；结论为 `Spec Compliance: PASS`、`Code Quality: APPROVED`，未发现 Critical/Important 问题。确认 `CURRENT_PROGRESS.md` 的 Task 1 追加符合项目备忘录要求；未重跑测试，采用实施报告记录的验证结果。下一步：等待后续任务或审查请求。
+- 2026-07-27：开始对 Task 1 指定 diff（`7da3931..9966cd6`）进行仅审查；将核对任务范围、Microsoft 权限边界、测试隔离及 `CURRENT_PROGRESS.md` 记录是否符合项目备忘录。下一步：读取指定 diff 和关联代码上下文，形成书面审查结论。
 - 2026-07-27：已创建本地 commit `5659a9e`（`feat: add outlook mail core builders`）；正在回填报告中的 commit 信息并进行提交后的最终验证。
 - 2026-07-27：Task 1 验证完成：目标测试 3/3 通过，`npm.cmd test` 构建成功且全套 12/12 通过，`git diff --check` 无空白错误；已写入 `.superpowers/sdd/task-1-report.md`，下一步仅提交 Task 1 文件并回填 commit。
 - 2026-07-27：已完成 Task 1 最小实现 `haoxiaohui-site/app/mail-core.mjs`：客户端凭据 token 请求使用 POST 表单 body，Graph sendMail 请求固定为发信接口，收件人统一小写并校验，拒绝 brief 列出的读取 scope；下一步运行测试并做自审。

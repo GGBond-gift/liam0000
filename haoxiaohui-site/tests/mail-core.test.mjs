@@ -5,8 +5,47 @@ import {
   assertAllowedMailScopes,
   buildOutlookSendMailRequest,
   buildOutlookTokenRequest,
+  createMailAuditRecord,
+  renderMailTemplate,
   validateMailRecipient,
 } from "../app/mail-core.mjs";
+
+test("renders only whitelisted templates and escapes variables", () => {
+  const rendered = renderMailTemplate("review_result", {
+    displayName: "<Liam>",
+    result: "审核通过",
+  });
+
+  assert.equal(rendered.subject, "濠校匯审核结果");
+  assert.match(rendered.html, /&lt;Liam&gt;/);
+  assert.match(rendered.html, /审核通过/);
+  assert.doesNotMatch(rendered.html, /<Liam>/);
+  assert.throws(
+    () => renderMailTemplate("custom_html", { html: "<script>alert(1)</script>" }),
+    /邮件模板不允许/,
+  );
+});
+
+test("creates audit records without token or secret fields", () => {
+  const audit = createMailAuditRecord({
+    eventType: "review_result",
+    recipient: "Student@Example.COM",
+    providerMessageId: "graph-message-id",
+    status: "queued",
+    now: 12345,
+  });
+
+  assert.deepEqual(audit, {
+    eventType: "review_result",
+    recipient: "student@example.com",
+    provider: "microsoft_graph",
+    providerMessageId: "graph-message-id",
+    status: "queued",
+    createdAt: 12345,
+  });
+  assert.equal("accessToken" in audit, false);
+  assert.equal("clientSecret" in audit, false);
+});
 
 test("builds a client credentials token request without putting secrets in the URL", () => {
   const request = buildOutlookTokenRequest({

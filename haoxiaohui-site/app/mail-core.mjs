@@ -80,3 +80,68 @@ export function assertAllowedMailScopes(scopes) {
   }
   return [...requestedScopes];
 }
+
+const MAIL_TEMPLATES = {
+  review_result: {
+    subject: "濠校匯审核结果",
+    render: ({ displayName, result }) =>
+      `<p>${displayName}，您的审核结果：${result}</p>`,
+  },
+  security_notice: {
+    subject: "濠校匯安全通知",
+    render: ({ displayName, notice }) =>
+      `<p>${displayName}，安全通知：${notice}</p>`,
+  },
+  report_result: {
+    subject: "濠校匯举报处理结果",
+    render: ({ displayName, result }) =>
+      `<p>${displayName}，您的举报处理结果：${result}</p>`,
+  },
+  qualification_notice: {
+    subject: "濠校匯资格审核通知",
+    render: ({ displayName, result }) =>
+      `<p>${displayName}，资格审核通知：${result}</p>`,
+  },
+};
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+export function renderMailTemplate(templateId, variables = {}) {
+  if (!Object.hasOwn(MAIL_TEMPLATES, templateId)) {
+    throw new Error("邮件模板不允许");
+  }
+  const template = MAIL_TEMPLATES[templateId];
+
+  const escapedVariables = Object.fromEntries(
+    Object.entries(variables).map(([key, value]) => [key, escapeHtml(value)]),
+  );
+
+  return {
+    subject: template.subject,
+    html: template.render(escapedVariables),
+  };
+}
+
+export function createMailAuditRecord({
+  eventType,
+  recipient,
+  providerMessageId,
+  status,
+  now = Date.now(),
+}) {
+  return {
+    eventType,
+    recipient: validateMailRecipient(recipient),
+    provider: "microsoft_graph",
+    providerMessageId,
+    status,
+    createdAt: now,
+  };
+}
