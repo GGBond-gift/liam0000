@@ -17,6 +17,9 @@
 
 ## 最新进展
 
+- 2026-07-27 10:19：用户已更新 Cloudflare DNS；本地 DNS 查询确认 `_openai-site-verification.wwwhaoxiaohui.com` TXT 为 `openai-site-verification=L9LKkGwoj4hO9qWb4tZ2K8rH7UetIPDx2sy-OCD4jvU`。
+- 2026-07-27 10:19：已刷新新 Sites 项目 `wwwhaoxiaohui.com` 自定义域名验证，Sites 状态为 `active`，SSL 状态为 `active`。
+- 2026-07-27 10:20：已验证 `https://wwwhaoxiaohui.com` 匿名访问返回 200，页面包含“准入答题”“发布留言”“待审核”“濠校匯”；默认 Sites 地址 `https://haoxiaohui-2.lirunjin0521.chatgpt.site` 同样返回 200。
 - 2026-07-24 16:56：用户要求从 0 开始部署，不沿用上一版；已在 `C:\Users\27793\Documents\Codex\cityu 2.0\haoxiaohui-site` 创建全新 Sites/Vinext 源码。
 - 用户确认程序部署在 VS Code 当前项目内；后续以 `C:\Users\27793\Documents\Codex\cityu 2.0\haoxiaohui-site` 作为新站源码、构建、测试和部署目录。
 - 新站首版内容覆盖濠校匯首页、答题准入、留言墙预览、个人主页、安全边界、Google/Microsoft 登录方案说明。
