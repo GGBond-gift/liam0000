@@ -17,6 +17,8 @@
 
 ## 最新进展
 
+- 2026-07-27 10:35：用户确认接入 Outlook 邮箱，并接受首期只做“Outlook/Microsoft Graph 发网站通知邮件”的低风险方案；已写入设计文档 `docs/superpowers/specs/2026-07-27-outlook-mail-send-design.md`。
+- 2026-07-27 10:35：Outlook 邮箱设计明确首期不读取用户收件箱、邮件正文、附件、联系人、日历或 OneDrive；登录仍保持 `openid email profile`，发信能力与登录 token 分离，生产接入 Microsoft Entra、Graph 权限、密钥和真实发信邮箱前必须再次询问用户并说明风险。
 - 2026-07-27 10:45：已创建功能分支 `codex/oauth-login-skeleton`，按 `superpowers:writing-plans` 写入 OAuth 登录骨架实施计划 `docs/superpowers/plans/2026-07-27-oauth-login-skeleton.md`。
 - 2026-07-27 10:45：已按 TDD 新增 `haoxiaohui-site/app/auth-core.mjs` 和 `haoxiaohui-site/tests/auth-core.test.mjs`，覆盖 Google/Microsoft 授权 URL、强随机 state、return_to 安全清洗、HttpOnly/Secure/SameSite Cookie 和 OAuth start 响应。
 - 2026-07-27 10:45：已将首页 Google/Microsoft 登录按钮改为真实本地 start 路由链接：`/api/auth/google/start?return_to=%2Fme` 和 `/api/auth/microsoft/start?return_to=%2Fme`。
