@@ -99,8 +99,12 @@ export default function Home() {
           Google 和 Microsoft 登录按钮会在生产密钥配置后启用。当前部署不会读取 Outlook 邮件、日历、联系人或 OneDrive。
         </p>
         <div className="loginButtons">
-          <button type="button">使用 Google 登录</button>
-          <button type="button">使用 Microsoft 登录</button>
+          <a href="/api/auth/google/start?return_to=%2Fme">
+            使用 Google 登录
+          </a>
+          <a href="/api/auth/microsoft/start?return_to=%2Fme">
+            使用 Microsoft 登录
+          </a>
         </div>
       </section>
     </main>

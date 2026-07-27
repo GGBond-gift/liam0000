@@ -17,6 +17,11 @@
 
 ## 最新进展
 
+- 2026-07-27 10:45：已创建功能分支 `codex/oauth-login-skeleton`，按 `superpowers:writing-plans` 写入 OAuth 登录骨架实施计划 `docs/superpowers/plans/2026-07-27-oauth-login-skeleton.md`。
+- 2026-07-27 10:45：已按 TDD 新增 `haoxiaohui-site/app/auth-core.mjs` 和 `haoxiaohui-site/tests/auth-core.test.mjs`，覆盖 Google/Microsoft 授权 URL、强随机 state、return_to 安全清洗、HttpOnly/Secure/SameSite Cookie 和 OAuth start 响应。
+- 2026-07-27 10:45：已将首页 Google/Microsoft 登录按钮改为真实本地 start 路由链接：`/api/auth/google/start?return_to=%2Fme` 和 `/api/auth/microsoft/start?return_to=%2Fme`。
+- 2026-07-27 10:45：已新增本地 OAuth start 路由骨架 `haoxiaohui-site/app/api/auth/google/start/route.ts` 与 `haoxiaohui-site/app/api/auth/microsoft/start/route.ts`；未写入任何生产密钥，缺少环境变量时返回 503，Microsoft 首期仍只使用 `openid email profile`，不申请 Outlook、日历、联系人、OneDrive 或 Microsoft Graph 读写权限。
+- 2026-07-27 10:45：验证结果：`npm.cmd test` 已通过，构建成功并通过 9 个测试；构建输出识别 `/api/auth/google/start` 与 `/api/auth/microsoft/start` 两个 API 路由。
 - 2026-07-27 10:19：用户已更新 Cloudflare DNS；本地 DNS 查询确认 `_openai-site-verification.wwwhaoxiaohui.com` TXT 为 `openai-site-verification=L9LKkGwoj4hO9qWb4tZ2K8rH7UetIPDx2sy-OCD4jvU`。
 - 2026-07-27 10:19：已刷新新 Sites 项目 `wwwhaoxiaohui.com` 自定义域名验证，Sites 状态为 `active`，SSL 状态为 `active`。
 - 2026-07-27 10:20：已验证 `https://wwwhaoxiaohui.com` 匿名访问返回 200，页面包含“准入答题”“发布留言”“待审核”“濠校匯”；默认 Sites 地址 `https://haoxiaohui-2.lirunjin0521.chatgpt.site` 同样返回 200。

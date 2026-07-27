@@ -144,7 +144,7 @@ h3 {
 
 .primaryButton,
 .secondaryButton,
-.loginButtons button,
+.loginButtons a,
 .profileBody button {
   min-height: 44px;
   border: 1px solid transparent;
@@ -155,13 +155,13 @@ h3 {
 }
 
 .primaryButton,
-.loginButtons button:first-child {
+.loginButtons a:first-child {
   background: var(--white);
   color: var(--green-dark);
 }
 
 .secondaryButton,
-.loginButtons button:last-child {
+.loginButtons a:last-child {
   border-color: rgba(255, 253, 248, 0.5);
   background: rgba(24, 33, 31, 0.28);
   color: var(--white);
@@ -440,7 +440,7 @@ h3 {
   margin: 0 auto 72px;
 }
 
-.loginButtons button {
+.loginButtons a {
   color: var(--ink);
 }
 

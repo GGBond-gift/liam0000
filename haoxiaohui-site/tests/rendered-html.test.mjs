@@ -41,7 +41,13 @@ test("server-renders the haoxiaohui landing page", async () => {
   assert.match(html, /待审核/);
   assert.match(html, /使用 Google 登录/);
   assert.match(html, /使用 Microsoft 登录/);
+  assert.match(html, /href="\/api\/auth\/google\/start\?return_to=%2Fme"/);
+  assert.match(
+    html,
+    /href="\/api\/auth\/microsoft\/start\?return_to=%2Fme"/,
+  );
   assert.match(html, /Microsoft 登录只用于身份认证/);
+  assert.doesNotMatch(html, /Mail\.Read|Calendars\.Read|Contacts\.Read|Files\.Read/);
   assert.doesNotMatch(html, /codex-preview|Your site is taking shape|SkeletonPreview/i);
 });
 
