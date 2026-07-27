@@ -145,3 +145,56 @@ export function createMailAuditRecord({
     createdAt: now,
   };
 }
+
+export async function buildOutlookMailTestRouteResponse({
+  env = {},
+  body = {},
+  fetchToken,
+  sendMail,
+  now,
+}) {
+  const requiredEnvValues = [
+    env.MICROSOFT_TENANT_ID,
+    env.MICROSOFT_MAIL_CLIENT_ID,
+    env.MICROSOFT_MAIL_CLIENT_SECRET,
+    env.OUTLOOK_SENDER_USER_ID,
+  ];
+
+  if (
+    env.ENABLE_OUTLOOK_MAIL_TEST_ROUTE !== "true" ||
+    requiredEnvValues.some((value) => typeof value !== "string" || value.length === 0)
+  ) {
+    return { status: 404, body: "Not found" };
+  }
+
+  const rendered = renderMailTemplate(body.templateId, body.variables);
+  const accessToken = await fetchToken(
+    buildOutlookTokenRequest({
+      tenantId: env.MICROSOFT_TENANT_ID,
+      clientId: env.MICROSOFT_MAIL_CLIENT_ID,
+      clientSecret: env.MICROSOFT_MAIL_CLIENT_SECRET,
+    }),
+  );
+  const providerMessageId = await sendMail(
+    buildOutlookSendMailRequest({
+      senderUserId: env.OUTLOOK_SENDER_USER_ID,
+      accessToken,
+      to: body.to,
+      subject: rendered.subject,
+      html: rendered.html,
+    }),
+  );
+
+  return {
+    status: 202,
+    body: {
+      audit: createMailAuditRecord({
+        eventType: body.templateId,
+        recipient: body.to,
+        providerMessageId,
+        status: "queued",
+        now,
+      }),
+    },
+  };
+}

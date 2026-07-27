@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   OUTLOOK_MAIL_ALLOWED_SCOPE,
   assertAllowedMailScopes,
+  buildOutlookMailTestRouteResponse,
   buildOutlookSendMailRequest,
   buildOutlookTokenRequest,
   createMailAuditRecord,
@@ -99,4 +100,59 @@ test("validates recipients and rejects read scopes", () => {
   assert.deepEqual(assertAllowedMailScopes(["Mail.Send"]), ["Mail.Send"]);
   assert.throws(() => assertAllowedMailScopes(["Mail.Send", "Mail.Read"]), /禁止申请 Outlook 读取权限/);
   assert.throws(() => assertAllowedMailScopes(["Calendars.Read"]), /禁止申请 Outlook 读取权限/);
+});
+
+test("keeps the internal mail test route disabled by default", async () => {
+  const disabled = await buildOutlookMailTestRouteResponse({
+    env: {},
+    body: { to: "student@example.com", templateId: "review_result" },
+    fetchToken: async () => {
+      throw new Error("must not fetch token");
+    },
+    sendMail: async () => {
+      throw new Error("must not send mail");
+    },
+    now: 1000,
+  });
+
+  assert.equal(disabled.status, 404);
+  assert.match(disabled.body, /Not found/);
+});
+
+test("builds a safe development mail send response with stubbed dependencies", async () => {
+  const sent = await buildOutlookMailTestRouteResponse({
+    env: {
+      ENABLE_OUTLOOK_MAIL_TEST_ROUTE: "true",
+      MICROSOFT_TENANT_ID: "tenant",
+      MICROSOFT_MAIL_CLIENT_ID: "client",
+      MICROSOFT_MAIL_CLIENT_SECRET: "secret",
+      OUTLOOK_SENDER_USER_ID: "sender",
+    },
+    body: {
+      to: "student@example.com",
+      templateId: "review_result",
+      variables: { displayName: "Liam", result: "\u5ba1\u6838\u901a\u8fc7" },
+    },
+    fetchToken: async (request) => {
+      assert.equal(request.body.get("client_secret"), "secret");
+      return "stub-token";
+    },
+    sendMail: async (request) => {
+      assert.equal(request.headers.authorization, "Bearer stub-token");
+      return "stub-message-id";
+    },
+    now: 2000,
+  });
+
+  assert.equal(sent.status, 202);
+  assert.deepEqual(sent.body.audit, {
+    eventType: "review_result",
+    recipient: "student@example.com",
+    provider: "microsoft_graph",
+    providerMessageId: "stub-message-id",
+    status: "queued",
+    createdAt: 2000,
+  });
+  assert.equal(JSON.stringify(sent).includes("secret"), false);
+  assert.equal(JSON.stringify(sent).includes("stub-token"), false);
 });
