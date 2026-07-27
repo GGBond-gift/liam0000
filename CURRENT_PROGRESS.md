@@ -1,5 +1,6 @@
 # Current Progress
 
+- 2026-07-27: Task 3 feature commit created as `197d921` (`feat: add outlook mail test route skeleton`); report written to `.superpowers/sdd/task-3-report.md`. Self-review confirmed the explicit gate, dependency-injected tests, no mail read scopes, and no production secret/deployment change. Next: wait for Task 4 or review.
 - 2026-07-27: Task 3 full verification passed with `npm.cmd test`: Vinext build succeeded, the internal mail test route was discovered, and all 16 tests passed. No Microsoft Graph request was made during tests; no production secret or deployment configuration changed. Next: commit the Task 3 implementation and write its report.
 - 2026-07-27: Task 3 core helper GREEN verified: `node --test tests/mail-core.test.mjs` passes 7/7. Added the internal `POST /api/internal/mail/send-test` shell; it delegates JSON input to the helper and maps only successful token/Graph HTTP responses to opaque values. Next: run `npm.cmd test` for build and full test coverage.
 - 2026-07-27: Task 3 TDD RED verified with `node --test tests/mail-core.test.mjs`: expected missing export `buildOutlookMailTestRouteResponse`. Added the minimal core helper, keeping the route disabled unless its explicit flag and all mail env values are present; only its injected dependencies can perform token and Graph calls. Next: run the focused test for GREEN.
