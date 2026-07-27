@@ -17,6 +17,7 @@
 
 ## 最新进展
 
+- 2026-07-27 10:40：用户已同意 Outlook 邮箱发信设计规格；已按 `superpowers:writing-plans` 写入实施计划 `docs/superpowers/plans/2026-07-27-outlook-mail-send-skeleton.md`，计划范围限定为本地可测试发信骨架、固定模板、收件人校验、审计记录和默认关闭的内部测试路由，不连接真实 Microsoft Graph，不写入生产密钥。
 - 2026-07-27 10:35：用户确认接入 Outlook 邮箱，并接受首期只做“Outlook/Microsoft Graph 发网站通知邮件”的低风险方案；已写入设计文档 `docs/superpowers/specs/2026-07-27-outlook-mail-send-design.md`。
 - 2026-07-27 10:35：Outlook 邮箱设计明确首期不读取用户收件箱、邮件正文、附件、联系人、日历或 OneDrive；登录仍保持 `openid email profile`，发信能力与登录 token 分离，生产接入 Microsoft Entra、Graph 权限、密钥和真实发信邮箱前必须再次询问用户并说明风险。
 - 2026-07-27 10:45：已创建功能分支 `codex/oauth-login-skeleton`，按 `superpowers:writing-plans` 写入 OAuth 登录骨架实施计划 `docs/superpowers/plans/2026-07-27-oauth-login-skeleton.md`。
