@@ -13,3 +13,5 @@ haoxiaohui-site/node_modules/
 haoxiaohui-site/.wrangler/
 haoxiaohui-site/.next/
 haoxiaohui-site/dist/
+.superpowers/sdd/
+.tmp-skill-inspect/
