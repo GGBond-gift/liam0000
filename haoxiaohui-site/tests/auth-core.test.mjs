@@ -2,9 +2,16 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   buildAuthorizationUrl,
+  buildAuthStatusResponse,
+  buildLogoutResponse,
+  buildOAuthCallbackResponse,
   buildOAuthStartResponse,
+  createSessionRecord,
   createOAuthState,
+  parseOAuthStateCookie,
+  parseSessionCookie,
   safeReturnTo,
+  serializeOAuthStateClearCookie,
   serializeSessionCookie,
   verifyOAuthState,
 } from "../app/auth-core.mjs";
@@ -149,4 +156,273 @@ test("builds OAuth start responses without exposing secrets", () => {
   assert.match(ready.setCookie, /HttpOnly/);
   assert.match(ready.setCookie, /Secure/);
   assert.match(ready.setCookie, /SameSite=Lax/);
+});
+
+test("parses OAuth state cookies and creates minimal site sessions", () => {
+  const stateRecord = {
+    value: "state-value",
+    returnTo: "/me",
+    expiresAt: 9000,
+  };
+  const cookieHeader = `theme=light; hxh_oauth_state=${encodeURIComponent(
+    JSON.stringify(stateRecord),
+  )}; other=value`;
+
+  assert.deepEqual(parseOAuthStateCookie(cookieHeader), stateRecord);
+  assert.equal(parseOAuthStateCookie("theme=light"), null);
+  assert.equal(parseOAuthStateCookie("hxh_oauth_state=not-json"), null);
+
+  const session = createSessionRecord({
+    provider: "google",
+    providerSubject: "provider-user-123",
+    email: "student@example.com",
+    displayName: "Liam",
+    now: 1234,
+  });
+
+  assert.match(session.value, /^[A-Za-z0-9_-]+$/);
+  assert.deepEqual(session.user, { displayName: "Liam", provider: "google" });
+  assert.equal(session.createdAt, 1234);
+  assert.equal(JSON.stringify(session).includes("student@example.com"), false);
+  assert.equal(JSON.stringify(session).includes("provider-user-123"), false);
+
+  assert.deepEqual(
+    parseSessionCookie(`hxh_session=${encodeURIComponent(session.value)}`),
+    { value: session.value },
+  );
+  assert.equal(parseSessionCookie("theme=light"), null);
+
+  const clearCookie = serializeOAuthStateClearCookie({ secure: true });
+  assert.match(clearCookie, /^hxh_oauth_state=;/);
+  assert.match(clearCookie, /Max-Age=0/);
+  assert.match(clearCookie, /Path=\/api\/auth/);
+  assert.match(clearCookie, /HttpOnly/);
+  assert.match(clearCookie, /SameSite=Lax/);
+  assert.match(clearCookie, /Secure/);
+});
+
+test("builds auth status and logout responses without exposing sensitive identity", () => {
+  assert.deepEqual(buildAuthStatusResponse({ session: null }), {
+    status: 200,
+    body: { authenticated: false },
+  });
+
+  const session = createSessionRecord({
+    provider: "microsoft",
+    providerSubject: "subject-123",
+    email: "student@example.com",
+    displayName: "Ivy",
+    now: 5000,
+  });
+
+  assert.deepEqual(buildAuthStatusResponse({ session }), {
+    status: 200,
+    body: {
+      authenticated: true,
+      user: { displayName: "Ivy", provider: "microsoft" },
+    },
+  });
+
+  const logout = buildLogoutResponse({ secure: true });
+  assert.equal(logout.status, 200);
+  assert.deepEqual(logout.body, { ok: true });
+  assert.match(logout.setCookie, /^hxh_session=;/);
+  assert.match(logout.setCookie, /Max-Age=0/);
+  assert.match(logout.setCookie, /Path=\//);
+  assert.match(logout.setCookie, /HttpOnly/);
+  assert.match(logout.setCookie, /SameSite=Lax/);
+  assert.match(logout.setCookie, /Secure/);
+});
+
+test("creates opaque session ids with injected random bytes", () => {
+  const profile = {
+    provider: "google",
+    providerSubject: "provider-user-123",
+    email: "student@example.com",
+    displayName: "Liam",
+    now: 1234,
+  };
+
+  const first = createSessionRecord({
+    ...profile,
+    randomBytes: () => new Uint8Array(32).fill(1),
+  });
+  const second = createSessionRecord({
+    ...profile,
+    randomBytes: () => new Uint8Array(32).fill(2),
+  });
+
+  assert.match(first.value, /^[A-Za-z0-9_-]+$/);
+  assert.notEqual(first.value, second.value);
+  assert.equal(JSON.stringify(first).includes("student@example.com"), false);
+  assert.equal(JSON.stringify(first).includes("provider-user-123"), false);
+});
+
+test("whitelists public auth status fields", () => {
+  assert.deepEqual(
+    buildAuthStatusResponse({
+      session: {
+        user: {
+          displayName: "Ivy",
+          provider: "microsoft",
+          email: "student@example.com",
+          providerSubject: "subject-123",
+          role: "admin",
+        },
+      },
+    }),
+    {
+      status: 200,
+      body: {
+        authenticated: true,
+        user: { displayName: "Ivy", provider: "microsoft" },
+      },
+    },
+  );
+});
+
+test("builds OAuth callback responses with a stubbed exchange", async () => {
+  const stateRecord = {
+    value: "state-123",
+    returnTo: "/me",
+    expiresAt: 9000,
+  };
+  const cookieHeader = `hxh_oauth_state=${encodeURIComponent(
+    JSON.stringify(stateRecord),
+  )}`;
+  let exchangeInput = null;
+
+  const response = await buildOAuthCallbackResponse({
+    provider: "google",
+    requestUrl:
+      "https://wwwhaoxiaohui.com/api/auth/google/callback?code=code-123&state=state-123",
+    cookieHeader,
+    exchangeCode: async (input) => {
+      exchangeInput = input;
+      return {
+        provider: "google",
+        providerSubject: "google-subject",
+        email: "student@example.com",
+        displayName: "Liam",
+      };
+    },
+    now: 2000,
+    randomBytes: () => new Uint8Array(32).fill(3),
+  });
+
+  assert.deepEqual(exchangeInput, {
+    provider: "google",
+    code: "code-123",
+    redirectUri: "https://wwwhaoxiaohui.com/api/auth/google/callback",
+  });
+  assert.equal(response.status, 302);
+  assert.equal(response.location, "/me");
+  assert.equal(response.body, "");
+  assert.equal(response.setCookies.length, 2);
+  assert.match(response.setCookies[0], /^hxh_session=/);
+  assert.match(response.setCookies[0], /Secure/);
+  assert.match(response.setCookies[1], /^hxh_oauth_state=;/);
+  assert.equal(JSON.stringify(response).includes("student@example.com"), false);
+  assert.equal(JSON.stringify(response).includes("google-subject"), false);
+});
+
+test("rejects invalid OAuth callbacks and clears OAuth state", async () => {
+  const stateRecord = {
+    value: "state-123",
+    returnTo: "/me",
+    expiresAt: 9000,
+  };
+  const cookieHeader = `hxh_oauth_state=${encodeURIComponent(
+    JSON.stringify(stateRecord),
+  )}`;
+  let exchangeCount = 0;
+  const exchangeCode = async () => {
+    exchangeCount += 1;
+    throw new Error("provider secret");
+  };
+
+  const missingCode = await buildOAuthCallbackResponse({
+    provider: "microsoft",
+    requestUrl:
+      "https://wwwhaoxiaohui.com/api/auth/microsoft/callback?state=state-123",
+    cookieHeader,
+    exchangeCode,
+    now: 2000,
+  });
+  assert.deepEqual(missingCode, {
+    status: 400,
+    location: null,
+    setCookies: [serializeOAuthStateClearCookie({ secure: true })],
+    body: "missing_code",
+  });
+
+  const mismatch = await buildOAuthCallbackResponse({
+    provider: "microsoft",
+    requestUrl:
+      "https://wwwhaoxiaohui.com/api/auth/microsoft/callback?code=code&state=wrong",
+    cookieHeader,
+    exchangeCode,
+    now: 2000,
+  });
+  assert.equal(mismatch.status, 400);
+  assert.equal(mismatch.body, "state_mismatch");
+
+  const exchangeFailure = await buildOAuthCallbackResponse({
+    provider: "google",
+    requestUrl:
+      "https://wwwhaoxiaohui.com/api/auth/google/callback?code=code&state=state-123",
+    cookieHeader,
+    exchangeCode,
+    now: 2000,
+  });
+  assert.equal(exchangeFailure.status, 502);
+  assert.equal(exchangeFailure.body, "exchange_failed");
+  assert.equal(JSON.stringify(exchangeFailure).includes("provider secret"), false);
+  assert.equal(exchangeCount, 1);
+});
+
+test("rejects missing, malformed, and expired stored OAuth state", async () => {
+  const cases = [
+    {
+      cookieHeader: "theme=light",
+      expectedBody: "state_mismatch",
+    },
+    {
+      cookieHeader: "hxh_oauth_state=not-json",
+      expectedBody: "state_mismatch",
+    },
+    {
+      cookieHeader: `hxh_oauth_state=${encodeURIComponent(
+        JSON.stringify({
+          value: "state-123",
+          returnTo: "/me",
+          expiresAt: 1000,
+        }),
+      )}`,
+      expectedBody: "state_expired",
+    },
+  ];
+
+  for (const { cookieHeader, expectedBody } of cases) {
+    let exchanged = false;
+    const response = await buildOAuthCallbackResponse({
+      provider: "google",
+      requestUrl:
+        "https://wwwhaoxiaohui.com/api/auth/google/callback?code=code&state=state-123",
+      cookieHeader,
+      exchangeCode: async () => {
+        exchanged = true;
+        return {};
+      },
+      now: 2000,
+    });
+
+    assert.equal(response.status, 400);
+    assert.equal(response.location, null);
+    assert.equal(response.body, expectedBody);
+    assert.deepEqual(response.setCookies, [
+      serializeOAuthStateClearCookie({ secure: true }),
+    ]);
+    assert.equal(exchanged, false);
+  }
 });

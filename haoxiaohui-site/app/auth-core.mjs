@@ -166,6 +166,152 @@ export function serializeSessionCookie({
   return parts.join("; ");
 }
 
+export function parseOAuthStateCookie(cookieHeader) {
+  const raw = getCookieValue(cookieHeader, OAUTH_STATE_COOKIE_NAME);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(decodeURIComponent(raw));
+    if (
+      typeof parsed?.value !== "string" ||
+      typeof parsed?.returnTo !== "string" ||
+      typeof parsed?.expiresAt !== "number"
+    ) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function serializeOAuthStateClearCookie({ secure }) {
+  const parts = [
+    `${OAUTH_STATE_COOKIE_NAME}=`,
+    "Path=/api/auth",
+    "Max-Age=0",
+    "HttpOnly",
+    "SameSite=Lax",
+  ];
+  if (secure) parts.push("Secure");
+  return parts.join("; ");
+}
+
+export function createSessionRecord({
+  provider,
+  email,
+  displayName,
+  now,
+  randomBytes,
+}) {
+  const user = {
+    displayName: String(displayName || "Anonymous").slice(0, 80),
+    provider,
+  };
+  const value = base64Url(createRandomBytes(randomBytes));
+  void email;
+  return { value, user, createdAt: now };
+}
+
+export function parseSessionCookie(cookieHeader) {
+  const raw = getCookieValue(cookieHeader, SESSION_COOKIE_NAME);
+  if (!raw) return null;
+  try {
+    return { value: decodeURIComponent(raw) };
+  } catch {
+    return null;
+  }
+}
+
+export function buildAuthStatusResponse({ session }) {
+  if (!session) return { status: 200, body: { authenticated: false } };
+  return {
+    status: 200,
+    body: {
+      authenticated: true,
+      user: {
+        displayName: session.user?.displayName,
+        provider: session.user?.provider,
+      },
+    },
+  };
+}
+
+export function buildLogoutResponse({ secure }) {
+  return {
+    status: 200,
+    setCookie: serializeSessionCookie({
+      value: "",
+      secure,
+      maxAgeSeconds: 0,
+    }),
+    body: { ok: true },
+  };
+}
+
+export async function buildOAuthCallbackResponse({
+  provider,
+  requestUrl,
+  cookieHeader,
+  exchangeCode,
+  now,
+  randomBytes,
+}) {
+  const url = new URL(requestUrl);
+  const secure = url.protocol === "https:";
+  const clearStateCookie = serializeOAuthStateClearCookie({ secure });
+  const code = url.searchParams.get("code");
+
+  if (!code) {
+    return {
+      status: 400,
+      location: null,
+      setCookies: [clearStateCookie],
+      body: "missing_code",
+    };
+  }
+
+  const verification = verifyOAuthState({
+    state: url.searchParams.get("state"),
+    storedState: parseOAuthStateCookie(cookieHeader),
+    now,
+  });
+  if (!verification.ok) {
+    return {
+      status: 400,
+      location: null,
+      setCookies: [clearStateCookie],
+      body: verification.reason,
+    };
+  }
+
+  let profile;
+  try {
+    profile = await exchangeCode({
+      provider,
+      code,
+      redirectUri: `${url.origin}${url.pathname}`,
+    });
+  } catch {
+    return {
+      status: 502,
+      location: null,
+      setCookies: [clearStateCookie],
+      body: "exchange_failed",
+    };
+  }
+
+  const session = createSessionRecord({ ...profile, now, randomBytes });
+  return {
+    status: 302,
+    location: safeReturnTo(verification.returnTo),
+    setCookies: [
+      serializeSessionCookie({ value: session.value, secure }),
+      clearStateCookie,
+    ],
+    body: "",
+  };
+}
+
 function serializeOAuthStateCookie({ value, secure, maxAgeSeconds }) {
   const parts = [
     `${OAUTH_STATE_COOKIE_NAME}=${encodeURIComponent(value)}`,
@@ -178,6 +324,24 @@ function serializeOAuthStateCookie({ value, secure, maxAgeSeconds }) {
   if (secure) parts.push("Secure");
 
   return parts.join("; ");
+}
+
+function getCookieValue(cookieHeader, name) {
+  if (!cookieHeader) return null;
+  const prefix = `${name}=`;
+  const found = cookieHeader
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(prefix));
+  return found ? found.slice(prefix.length) : null;
+}
+
+function createRandomBytes(randomBytes) {
+  if (randomBytes) return randomBytes();
+  if (globalThis.crypto?.getRandomValues) {
+    return globalThis.crypto.getRandomValues(new Uint8Array(32));
+  }
+  throw new Error("Secure random session IDs require crypto.getRandomValues");
 }
 
 function base64Url(bytes) {

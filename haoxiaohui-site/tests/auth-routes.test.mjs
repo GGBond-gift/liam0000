@@ -1,0 +1,156 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+const workerUrl = new URL(`../dist/server/index.js?route-tests=${process.pid}`,
+  import.meta.url);
+const { default: worker } = await import(workerUrl.href);
+
+function request(path, init = {}) {
+  return worker.fetch(
+    new Request(`https://wwwhaoxiaohui.com${path}`, init),
+    { ASSETS: { fetch: async () => new Response("Not found", { status: 404 }) } },
+    { waitUntil() {}, passThroughOnException() {} },
+  );
+}
+
+function stateCookie({ value = "state-123", returnTo = "/me?tab=posts" } = {}) {
+  return `hxh_oauth_state=${encodeURIComponent(JSON.stringify({
+    value,
+    returnTo,
+    expiresAt: Date.now() + 60_000,
+  }))}`;
+}
+
+async function withLocalCallbackMode(callback) {
+  const original = process.env.HXH_OAUTH_CALLBACK_ENV;
+  process.env.HXH_OAUTH_CALLBACK_ENV = "local-development";
+
+  try {
+    return await callback();
+  } finally {
+    if (original === undefined) {
+      delete process.env.HXH_OAUTH_CALLBACK_ENV;
+    } else {
+      process.env.HXH_OAUTH_CALLBACK_ENV = original;
+    }
+  }
+}
+
+test("Google callback redirects to the safe return target and sets both cookies", async () => {
+  const response = await withLocalCallbackMode(() =>
+    request(
+      "/api/auth/google/callback?code=local-code&state=state-123",
+      { headers: { cookie: stateCookie() } },
+    ),
+  );
+
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get("location"), "/me?tab=posts");
+
+  const cookies = response.headers.getSetCookie();
+  assert.equal(cookies.length, 2);
+  assert.match(cookies[0], /^hxh_session=[^;]+;/);
+  assert.match(cookies[0], /HttpOnly/);
+  assert.match(cookies[1], /^hxh_oauth_state=;/);
+  assert.match(cookies[1], /Max-Age=0/);
+});
+
+test("Microsoft callback redirects to the safe return target and sets both cookies", async () => {
+  const response = await withLocalCallbackMode(() =>
+    request(
+      "/api/auth/microsoft/callback?code=local-code&state=state-123",
+      { headers: { cookie: stateCookie() } },
+    ),
+  );
+
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get("location"), "/me?tab=posts");
+
+  const cookies = response.headers.getSetCookie();
+  assert.equal(cookies.length, 2);
+  assert.match(cookies[0], /^hxh_session=[^;]+;/);
+  assert.match(cookies[0], /HttpOnly/);
+  assert.match(cookies[1], /^hxh_oauth_state=;/);
+  assert.match(cookies[1], /Max-Age=0/);
+});
+
+test("callback rejects missing state without sensitive details and clears state", async () => {
+  const response = await withLocalCallbackMode(() =>
+    request(
+      "/api/auth/google/callback?code=local-code",
+      { headers: { cookie: stateCookie() } },
+    ),
+  );
+
+  assert.equal(response.status, 400);
+  assert.equal(await response.text(), "state_mismatch");
+  assert.equal(response.headers.get("location"), null);
+  assert.deepEqual(response.headers.getSetCookie(), [
+    "hxh_oauth_state=; Path=/api/auth; Max-Age=0; HttpOnly; SameSite=Lax; Secure",
+  ]);
+});
+
+test("Microsoft callback rejects mismatched state without sensitive details and clears state", async () => {
+  const response = await withLocalCallbackMode(() =>
+    request(
+      "/api/auth/microsoft/callback?code=local-code&state=wrong-state",
+      { headers: { cookie: stateCookie() } },
+    ),
+  );
+
+  assert.equal(response.status, 400);
+  assert.equal(await response.text(), "state_mismatch");
+  assert.equal(response.headers.get("location"), null);
+  assert.deepEqual(response.headers.getSetCookie(), [
+    "hxh_oauth_state=; Path=/api/auth; Max-Age=0; HttpOnly; SameSite=Lax; Secure",
+  ]);
+});
+
+test("status reports an unauthenticated request", async () => {
+  const response = await request("/api/auth/status");
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { authenticated: false });
+});
+
+test("status ignores session cookies until persistent session storage exists", async () => {
+  const response = await request("/api/auth/status", {
+    headers: { cookie: "hxh_session=local-session" },
+  });
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { authenticated: false });
+});
+
+test("logout clears the hxh_session cookie", async () => {
+  const response = await request("/api/auth/logout", { method: "POST" });
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true });
+  assert.match(response.headers.get("set-cookie") ?? "", /^hxh_session=;/);
+  assert.match(response.headers.get("set-cookie") ?? "", /Max-Age=0/);
+});
+
+test("callback routes fail closed outside explicit local callback mode", async () => {
+  const original = process.env.HXH_OAUTH_CALLBACK_ENV;
+  delete process.env.HXH_OAUTH_CALLBACK_ENV;
+
+  try {
+    for (const provider of ["google", "microsoft"]) {
+      const response = await request(
+        `/api/auth/${provider}/callback?code=local-code&state=state-123`,
+        { headers: { cookie: stateCookie() } },
+      );
+
+      assert.equal(response.status, 404);
+      assert.equal(await response.text(), "Not found");
+      assert.equal(response.headers.get("set-cookie"), null);
+    }
+  } finally {
+    if (original === undefined) {
+      delete process.env.HXH_OAUTH_CALLBACK_ENV;
+    } else {
+      process.env.HXH_OAUTH_CALLBACK_ENV = original;
+    }
+  }
+});
