@@ -637,6 +637,47 @@ test("post creation requires current quarterly admission", async () => {
   }
 });
 
+test("post creation requires admission before parsing malformed payload", async () => {
+  const { db, close } = await createLocalD1({
+    migrationsDir: new URL("../drizzle/", import.meta.url),
+  });
+
+  try {
+    let sessionValue = "";
+    await withLocalPersistenceMode(async () => {
+      const callbackResponse = await request(
+        "/api/auth/google/callback?code=local-code&state=state-post-malformed-no-admission",
+        { headers: { cookie: stateCookie({ value: "state-post-malformed-no-admission" }) } },
+      );
+      sessionValue =
+        callbackResponse.headers
+          .getSetCookie()
+          .find((cookie) => cookie.startsWith("hxh_session="))
+          ?.match(/^hxh_session=([^;]+);/)?.[1] ?? "";
+    }, { db });
+
+    const response = await withLocalPersistenceMode(
+      () =>
+        request("/api/posts", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            cookie: `hxh_session=${sessionValue}`,
+          },
+          body: "{ malformed json",
+        }),
+      { db },
+    );
+    const body = await response.json();
+
+    assert.equal(response.status, 403);
+    assert.equal(body.ok, false);
+    assert.equal(body.error.code, "admission_required");
+  } finally {
+    close();
+  }
+});
+
 test("admitted local user can create a pending post without leaking sensitive fields", async () => {
   const { db, close } = await createLocalD1({
     migrationsDir: new URL("../drizzle/", import.meta.url),

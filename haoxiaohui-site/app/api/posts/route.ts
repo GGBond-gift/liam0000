@@ -58,6 +58,9 @@ export async function POST(request: Request) {
       currentPeriodKey: period.periodKey,
       currentRuleVersion: ADMISSION_RULE_VERSION,
     });
+    if (!decision.admission.allowed) {
+      return errorResponse("admission_required", messageFor("admission_required"), 403);
+    }
 
     const input = await readPostInput(request);
     if (!input.ok) return errorResponse(input.error, messageFor(input.error), 400);
