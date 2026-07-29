@@ -70,7 +70,7 @@ test("parses OAuth state cookies and creates minimal site sessions", () => {
 
   const session = createSessionRecord({
     provider: "google",
-    providerSubject: "provider-user-123",
+    providerIdentity: "provider-user-123",
     email: "student@example.com",
     displayName: "Liam",
     now: 1234,
@@ -105,7 +105,7 @@ test("builds auth status and logout responses without exposing sensitive identit
 
   const session = createSessionRecord({
     provider: "microsoft",
-    providerSubject: "subject-123",
+    providerIdentity: "subject-123",
     email: "student@example.com",
     displayName: "Ivy",
     now: 5000,
@@ -178,7 +178,7 @@ export function serializeOAuthStateClearCookie({ secure }) {
 
 export function createSessionRecord({
   provider,
-  providerSubject,
+  providerIdentity,
   email,
   displayName,
   now,
@@ -191,7 +191,7 @@ export function createSessionRecord({
     new TextEncoder().encode(
       JSON.stringify({
         provider,
-        subjectHash: base64Url(new TextEncoder().encode(String(providerSubject))),
+        identityHash: base64Url(new TextEncoder().encode(String(providerIdentity))),
         issuedAt: now,
       }),
     ),
@@ -235,7 +235,7 @@ function getCookieValue(cookieHeader, name) {
 }
 ```
 
-Adjust implementation as needed to preserve existing tests and avoid leaking `email` or `providerSubject` in status responses.
+Adjust implementation as needed to preserve existing tests and avoid leaking `email` or raw provider identity in status responses.
 
 - [ ] **Step 4: Run tests to verify GREEN**
 
@@ -284,7 +284,7 @@ test("builds OAuth callback responses with stubbed token exchange", async () => 
       exchangedCode = `${provider}:${code}`;
       return {
         provider,
-        providerSubject: "google-subject",
+        providerIdentity: "google-subject",
         email: "student@example.com",
         displayName: "Liam",
       };

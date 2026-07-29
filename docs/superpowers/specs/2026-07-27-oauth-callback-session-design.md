@@ -133,7 +133,7 @@ haoxiaohui-site/
 3. 校验 state 一致且未过期。
 4. 校验 `code` 存在。
 5. 调用注入的 `exchangeCode`。
-6. 本地 stub 返回 `{ provider, providerSubject, email, displayName }`。
+6. 本地 stub 返回 `{ provider, providerIdentity, email, displayName }`，后续持久化时只写入 provider identity hash。
 7. 服务端签发 `hxh_session` Cookie。
 8. 服务端清理 `hxh_oauth_state` Cookie。
 9. 跳回 state 中保存的 `returnTo`。

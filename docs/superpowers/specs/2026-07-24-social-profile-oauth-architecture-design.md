@@ -389,7 +389,7 @@ src/
 - Microsoft 登录走 Microsoft identity platform v2.0 授权码流程。
 - Microsoft 授权请求建议使用 PKCE；如果后端作为 confidential web app 使用 client secret，secret 只能保存在服务端。
 - Microsoft `email` claim 可能不存在，服务端必须支持用稳定 provider subject 建立账号，邮箱只作为可选资料。
-- `auth_accounts` 必须记录 `provider`、`provider_subject`、`user_id`、`email_snapshot`、`linked_at`，并设置 `provider + provider_subject` 唯一约束。
+- `users` 必须记录 `provider`、`provider_identity_hash`、`display_name`、`avatar_url`、`role`、`created_at`、`updated_at`，并设置 `provider + provider_identity_hash` 唯一约束；不保存 raw provider identity。
 - 同一用户后续绑定 Google 和 Microsoft 时，必须走已登录状态下的账号绑定流程，不能只靠邮箱自动合并。
 - Microsoft Graph 邮件、日历、联系人、文件权限不进入首期登录范围；若后续需要 Outlook 邮箱或日历功能，必须单独设计、单独授权、单独询问用户风险。
 
