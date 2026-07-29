@@ -6,7 +6,7 @@ const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "im
 
 export function buildPostCreationResult(input) {
   if (!input.user) return { ok: false, error: "login_required" };
-  if (input.user.disabledAt) return { ok: false, error: "login_required" };
+  if (input.user.disabledAt != null) return { ok: false, error: "login_required" };
   if (!input.admission || input.admission.status !== "allowed") {
     return { ok: false, error: "admission_required" };
   }

@@ -33,6 +33,21 @@ test("guest cannot create a post", () => {
   assert.deepEqual(result, { ok: false, error: "login_required" });
 });
 
+test("disabled user with zero disabledAt cannot create a post", () => {
+  resetIds();
+  const result = buildPostCreationResult({
+    user: { id: "user-1", disabledAt: 0 },
+    admission: allowedAdmission,
+    title: "Library",
+    body: "Study tonight",
+    images: [],
+    now,
+    idFactory,
+  });
+
+  assert.deepEqual(result, { ok: false, error: "login_required" });
+});
+
 test("logged in user without admission cannot create a post", () => {
   resetIds();
   const result = buildPostCreationResult({
