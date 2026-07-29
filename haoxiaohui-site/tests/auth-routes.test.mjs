@@ -356,6 +356,76 @@ test("auth status local-persistence resolves an injected D1 session without leak
   }
 });
 
+test("admission submit local-persistence persists a passing attempt and grant", async () => {
+  const { db, close } = await createLocalD1({
+    migrationsDir: new URL("../drizzle/", import.meta.url),
+  });
+
+  try {
+    const callbackResponse = await withLocalPersistenceMode(
+      () =>
+        request(
+          "/api/auth/google/callback?code=admission-code-1&state=state-123",
+          { headers: { cookie: stateCookie({ returnTo: "/admission" }) } },
+        ),
+      { db },
+    );
+    const sessionCookie = callbackResponse.headers
+      .getSetCookie()
+      .find((cookie) => cookie.startsWith("hxh_session="));
+
+    const submitResponse = await withLocalPersistenceMode(
+      () =>
+        request("/api/admission/submit", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            cookie: sessionCookie ?? "",
+          },
+          body: JSON.stringify({
+            attemptNonce: "route-admission-nonce-1",
+            answers: ["cityu", "respect", "report"],
+          }),
+        }),
+      { db },
+    );
+    const submitBody = await submitResponse.json();
+    const statusResponse = await withLocalPersistenceMode(
+      () =>
+        request("/api/auth/status", {
+          headers: { cookie: sessionCookie ?? "" },
+        }),
+      { db },
+    );
+    const statusBody = await statusResponse.json();
+    const attempts = await db.prepare("select * from admission_attempts").all();
+    const grants = await db.prepare("select * from admission_grants").all();
+    const serialized = JSON.stringify({ submitBody, statusBody, attempts, grants });
+
+    assert.equal(callbackResponse.status, 302);
+    assert.equal(submitResponse.status, 200);
+    assert.equal(submitBody.passed, true);
+    assert.equal(submitBody.correct, 3);
+    assert.equal(submitBody.total, 3);
+    assert.equal(submitBody.admission.status, "allowed");
+    assert.equal(statusBody.authenticated, true);
+    assert.equal(statusBody.admission.status, "allowed");
+    assert.equal(attempts.results.length, 1);
+    assert.equal(grants.results.length, 1);
+    assert.match(attempts.results[0].attempt_nonce_hash, /^[a-f0-9]{64}$/);
+    assert.match(attempts.results[0].answers_hash, /^[a-f0-9]{64}$/);
+    assert.equal(grants.results[0].status, "active");
+    assert.equal(serialized.includes("route-admission-nonce-1"), false);
+    assert.equal(serialized.includes("admission-code-1"), false);
+    assert.equal(serialized.includes("local-route-session-secret"), false);
+    assert.equal(serialized.includes("local-route-identity-secret"), false);
+    assert.equal(serialized.includes("sessionIdHash"), false);
+    assert.equal(serialized.includes("providerIdentityHash"), false);
+  } finally {
+    close();
+  }
+});
+
 test("callback unknown gate remains not found", async () => {
   const original = process.env.HXH_OAUTH_CALLBACK_ENV;
   process.env.HXH_OAUTH_CALLBACK_ENV = "unexpected-mode";

@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  buildAdmissionSubmitResult,
+} from "../app/admission-submit.mjs";
+import {
   createRotatedSession,
   resolveAuthStatusFromPersistence,
   upsertOAuthUser,
@@ -188,6 +191,80 @@ test("auth D1 repository revokes active same-user sessions on rotation", async (
 
     assert.equal(rotated.rotatedFromSessionHash, "old-session-hash");
     assert.equal(oldSession.revokedAt, now + 10);
+  } finally {
+    close();
+  }
+});
+
+test("auth D1 repository persists idempotent admission attempts and grants", async () => {
+  const { db, close } = await createLocalD1({
+    migrationsDir: new URL("../drizzle/", import.meta.url),
+  });
+
+  try {
+    const repository = createAuthD1Repository(db);
+    const hashValue = async (value) =>
+      JSON.stringify(value) === JSON.stringify("nonce-d1-1")
+        ? "a".repeat(64)
+        : "b".repeat(64);
+    await repository.insertUser({
+      id: "user-1",
+      provider: "google",
+      providerIdentityHash: "provider-hash-1",
+      displayName: "Macao",
+      avatarUrl: null,
+      role: "user",
+      createdAt: now,
+      updatedAt: now,
+      disabledAt: null,
+    });
+
+    const result = await buildAdmissionSubmitResult({
+      userId: "user-1",
+      attemptNonce: "nonce-d1-1",
+      answers: ["cityu", "respect", "report"],
+      now,
+      hashValue,
+      findAttemptByNonceHash: repository.findAdmissionAttemptByNonceHash,
+      findActiveGrant: repository.findCurrentAdmissionGrant,
+      insertAttempt: repository.insertAdmissionAttempt,
+      insertGrant: repository.insertAdmissionGrant,
+      idFactory: (prefix) => `${prefix}-d1-1`,
+    });
+    const repeated = await buildAdmissionSubmitResult({
+      userId: "user-1",
+      attemptNonce: "nonce-d1-1",
+      answers: ["wrong", "wrong", "wrong"],
+      now,
+      hashValue,
+      findAttemptByNonceHash: repository.findAdmissionAttemptByNonceHash,
+      findActiveGrant: repository.findCurrentAdmissionGrant,
+      insertAttempt: () => {
+        throw new Error("insertAttempt must not run for idempotent retry");
+      },
+      insertGrant: () => {
+        throw new Error("insertGrant must not run for idempotent retry");
+      },
+      idFactory: () => {
+        throw new Error("idFactory must not run for idempotent retry");
+      },
+    });
+    const attempts = await db.prepare("select * from admission_attempts").all();
+    const grants = await db.prepare("select * from admission_grants").all();
+    const serializedStorage = JSON.stringify({ attempts, grants });
+
+    assert.equal(result.passed, true);
+    assert.equal(result.admission.status, "allowed");
+    assert.equal(repeated.passed, true);
+    assert.equal(repeated.attempt.id, "attempt-d1-1");
+    assert.equal(attempts.results.length, 1);
+    assert.equal(grants.results.length, 1);
+    assert.equal(attempts.results[0].attempt_nonce_hash, "a".repeat(64));
+    assert.equal(grants.results[0].source_attempt_id, "attempt-d1-1");
+    assert.equal(serializedStorage.includes("nonce-d1-1"), false);
+    assert.equal(serializedStorage.includes("cityu"), false);
+    assert.equal(serializedStorage.includes("respect"), false);
+    assert.equal(serializedStorage.includes("report"), false);
   } finally {
     close();
   }

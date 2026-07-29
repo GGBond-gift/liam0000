@@ -14,10 +14,12 @@ export async function buildAdmissionSubmitResult({
   hashValue,
   findAttemptByNonceHash,
   findActiveGrant,
+  insertAttempt,
+  insertGrant,
   idFactory,
 }) {
   const period = getBeijingQuarterPeriod(now);
-  const attemptNonceHash = hashValue(attemptNonce);
+  const attemptNonceHash = await hashValue(attemptNonce);
   const existingAttempt = await findAttemptByNonceHash(attemptNonceHash);
 
   if (existingAttempt) {
@@ -39,6 +41,7 @@ export async function buildAdmissionSubmitResult({
       currentRuleVersion: ADMISSION_RULE_VERSION,
     });
     return {
+      created: false,
       passed: Boolean(existingAttempt.passed),
       correct: existingAttempt.correctCount,
       total: existingAttempt.totalCount,
@@ -57,7 +60,7 @@ export async function buildAdmissionSubmitResult({
     ruleVersion: ADMISSION_RULE_VERSION,
     questionSetVersion: ADMISSION_QUESTION_SET_VERSION,
     periodKey: period.periodKey,
-    answersHash: hashValue(answers),
+    answersHash: await hashValue(answers),
     correctCount: quiz.correct,
     totalCount: quiz.total,
     passed: quiz.passed,
@@ -90,7 +93,11 @@ export async function buildAdmissionSubmitResult({
     currentRuleVersion: ADMISSION_RULE_VERSION,
   });
 
+  if (insertAttempt) await insertAttempt(attempt);
+  if (grant && insertGrant) await insertGrant(grant);
+
   return {
+    created: true,
     passed: quiz.passed,
     correct: quiz.correct,
     total: quiz.total,

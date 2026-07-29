@@ -179,6 +179,107 @@ export function createAuthD1Repository(db) {
         .bind(now, sessionIdHash, staleBefore)
         .run();
     },
+
+    async findAdmissionAttemptByNonceHash(attemptNonceHashOrInput) {
+      const attemptNonceHash =
+        typeof attemptNonceHashOrInput === "string"
+          ? attemptNonceHashOrInput
+          : attemptNonceHashOrInput.attemptNonceHash;
+      const row = await db
+        .prepare(
+          `select
+            id,
+            attempt_nonce_hash,
+            user_id,
+            visitor_id_hash,
+            rule_version,
+            question_set_version,
+            period_key,
+            answers_hash,
+            correct_count,
+            total_count,
+            passed,
+            created_at,
+            client_window_key
+          from admission_attempts
+          where attempt_nonce_hash = ?`,
+        )
+        .bind(attemptNonceHash)
+        .first();
+      return mapAdmissionAttempt(row);
+    },
+
+    async insertAdmissionAttempt(attempt) {
+      await db
+        .prepare(
+          `insert into admission_attempts (
+            id,
+            attempt_nonce_hash,
+            user_id,
+            visitor_id_hash,
+            rule_version,
+            question_set_version,
+            period_key,
+            answers_hash,
+            correct_count,
+            total_count,
+            passed,
+            created_at,
+            client_window_key
+          ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(
+          attempt.id,
+          attempt.attemptNonceHash,
+          attempt.userId,
+          attempt.visitorIdHash,
+          attempt.ruleVersion,
+          attempt.questionSetVersion,
+          attempt.periodKey,
+          attempt.answersHash,
+          attempt.correctCount,
+          attempt.totalCount,
+          attempt.passed ? 1 : 0,
+          attempt.createdAt,
+          attempt.clientWindowKey,
+        )
+        .run();
+      return attempt;
+    },
+
+    async insertAdmissionGrant(grant) {
+      await db
+        .prepare(
+          `insert into admission_grants (
+            id,
+            user_id,
+            rule_version,
+            period_key,
+            source_attempt_id,
+            status,
+            granted_at,
+            expires_at,
+            revoked_at,
+            revoked_reason,
+            updated_at
+          ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(
+          grant.id,
+          grant.userId,
+          grant.ruleVersion,
+          grant.periodKey,
+          grant.sourceAttemptId,
+          grant.status,
+          grant.grantedAt,
+          grant.expiresAt,
+          grant.revokedAt,
+          grant.revokedReason,
+          grant.updatedAt,
+        )
+        .run();
+      return grant;
+    },
   };
 }
 
@@ -227,5 +328,24 @@ function mapAdmissionGrant(row) {
     revokedAt: row.revoked_at,
     revokedReason: row.revoked_reason,
     updatedAt: row.updated_at,
+  };
+}
+
+function mapAdmissionAttempt(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    attemptNonceHash: row.attempt_nonce_hash,
+    userId: row.user_id,
+    visitorIdHash: row.visitor_id_hash,
+    ruleVersion: row.rule_version,
+    questionSetVersion: row.question_set_version,
+    periodKey: row.period_key,
+    answersHash: row.answers_hash,
+    correctCount: row.correct_count,
+    totalCount: row.total_count,
+    passed: Boolean(row.passed),
+    createdAt: row.created_at,
+    clientWindowKey: row.client_window_key,
   };
 }
