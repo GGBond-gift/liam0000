@@ -90,3 +90,38 @@ test("repeating the same nonce returns the stored attempt and grant", async () =
   assert.equal(result.grant, storedGrant);
   assert.equal(result.admission.allowed, true);
 });
+
+test("repeating a nonce owned by another user is rejected without leaking the attempt", async () => {
+  const storedAttempt = {
+    id: "attempt-owned-by-user-1",
+    userId: "user-1",
+    attemptNonceHash: 'hash:"shared-nonce"',
+    ruleVersion: "admission-v1",
+    questionSetVersion: "admission-questions-v1",
+    periodKey: "2026Q3",
+    correctCount: 3,
+    totalCount: 3,
+    passed: true,
+    createdAt: now,
+  };
+
+  await assert.rejects(
+    buildAdmissionSubmitResult({
+      userId: "user-2",
+      attemptNonce: "shared-nonce",
+      answers: ["cityu", "respect", "report"],
+      now,
+      hashValue,
+      findAttemptByNonceHash: async () => storedAttempt,
+      findActiveGrant: async () => {
+        throw new Error("grant lookup must not run for a nonce owner mismatch");
+      },
+      idFactory: () => {
+        throw new Error("idFactory must not run for a nonce owner mismatch");
+      },
+    }),
+    {
+      message: "attempt_nonce_owner_mismatch",
+    },
+  );
+});

@@ -21,6 +21,10 @@ export async function buildAdmissionSubmitResult({
   const existingAttempt = await findAttemptByNonceHash(attemptNonceHash);
 
   if (existingAttempt) {
+    if (existingAttempt.userId !== userId) {
+      throw new Error("attempt_nonce_owner_mismatch");
+    }
+
     const existingGrant = await findActiveGrant({
       userId,
       periodKey: period.periodKey,

@@ -60,10 +60,17 @@ test("generated migration preserves core uniqueness and active-grant constraints
   const sqlFiles = files.filter((file) => file.endsWith(".sql")).sort();
   assert.ok(sqlFiles.length > 0, "expected at least one generated migration");
 
-  const migrationText = await readFile(new URL(sqlFiles.at(-1), drizzleDir), "utf8");
+  const migrationText = (
+    await Promise.all(sqlFiles.map((file) => readFile(new URL(file, drizzleDir), "utf8")))
+  ).join("\n");
   assert.match(migrationText, /CREATE UNIQUE INDEX [`"]users_provider_identity_unique[`"]/);
   assert.match(migrationText, /CREATE UNIQUE INDEX [`"]sessions_session_hash_unique[`"]/);
   assert.match(migrationText, /CREATE UNIQUE INDEX [`"]admission_attempts_nonce_unique[`"]/);
   assert.match(migrationText, /admission_grants_one_active_per_user_period_rule/);
   assert.match(migrationText, /WHERE status = 'active'/);
+  assert.match(migrationText, /CONSTRAINT [`"]admission_grants_status_check[`"] CHECK/);
+  assert.match(
+    migrationText,
+    /status["`]? in \('active','revoked','expired','superseded_by_rule_change'\)/,
+  );
 });

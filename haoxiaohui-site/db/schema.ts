@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const userProviders = ["google", "microsoft"] as const;
 export const userRoles = ["user", "admin"] as const;
@@ -119,6 +119,10 @@ export const admissionGrants = sqliteTable(
       table.periodKey,
       table.ruleVersion,
       table.status,
+    ),
+    admissionGrantsStatusCheck: check(
+      "admission_grants_status_check",
+      sql`${table.status} in ('active','revoked','expired','superseded_by_rule_change')`,
     ),
   }),
 );
