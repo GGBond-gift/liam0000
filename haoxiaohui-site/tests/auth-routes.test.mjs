@@ -108,18 +108,24 @@ test("Microsoft callback rejects mismatched state without sensitive details and 
 
 test("status reports an unauthenticated request", async () => {
   const response = await request("/api/auth/status");
+  const body = await response.json();
 
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { authenticated: false });
+  assert.equal(body.authenticated, false);
+  assert.equal(body.admission.status, "guest_readonly");
+  assert.equal(body.admission.nextAction, "need_login");
 });
 
 test("status ignores session cookies until persistent session storage exists", async () => {
   const response = await request("/api/auth/status", {
     headers: { cookie: "hxh_session=local-session" },
   });
+  const body = await response.json();
 
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { authenticated: false });
+  assert.equal(body.authenticated, false);
+  assert.equal(body.admission.status, "guest_readonly");
+  assert.equal(body.admission.nextAction, "need_login");
 });
 
 test("logout clears the hxh_session cookie", async () => {
@@ -153,4 +159,49 @@ test("callback routes fail closed outside explicit local callback mode", async (
       process.env.HXH_OAUTH_CALLBACK_ENV = original;
     }
   }
+});
+
+test("auth status returns fixed admission state without sensitive fields", async () => {
+  const response = await request("/api/auth/status");
+  const body = await response.json();
+  const serialized = JSON.stringify(body);
+
+  assert.equal(response.status, 200);
+  assert.equal(body.authenticated, false);
+  assert.equal(body.admission.status, "guest_readonly");
+  assert.equal(body.admission.ruleVersion, "admission-v1");
+  assert.match(body.admission.periodKey, /^\d{4}Q[1-4]$/);
+  assert.equal(body.admission.nextAction, "need_login");
+  assert.equal(serialized.includes("email"), false);
+  assert.equal(serialized.includes("providerIdentityHash"), false);
+  assert.equal(serialized.includes("sessionIdHash"), false);
+  assert.equal(serialized.includes("token"), false);
+  assert.equal(serialized.includes("secret"), false);
+});
+
+test("admission submit fails closed without persistent authenticated session", async () => {
+  const response = await request("/api/admission/submit", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      attemptNonce: "nonce-route-1",
+      ruleVersion: "admission-v1",
+      questionSetVersion: "admission-questions-v1",
+      answers: ["cityu", "respect", "report"],
+    }),
+  });
+  const body = await response.json();
+  const serialized = JSON.stringify(body);
+
+  assert.equal(response.status, 401);
+  assert.equal(body.error, "login_required");
+  assert.equal(body.admission.status, "guest_readonly");
+  assert.equal(body.admission.nextAction, "need_login");
+  assert.equal(body.admission.ruleVersion, "admission-v1");
+  assert.match(body.admission.periodKey, /^\d{4}Q[1-4]$/);
+  assert.equal(serialized.includes("email"), false);
+  assert.equal(serialized.includes("providerIdentityHash"), false);
+  assert.equal(serialized.includes("sessionIdHash"), false);
+  assert.equal(serialized.includes("token"), false);
+  assert.equal(serialized.includes("secret"), false);
 });

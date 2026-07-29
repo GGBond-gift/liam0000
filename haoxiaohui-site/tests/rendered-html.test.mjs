@@ -279,7 +279,7 @@ test("keeps OAuth callback and session routes local and secret-free", async () =
 
   assert.match(googleCallback, /buildOAuthCallbackResponse/);
   assert.match(microsoftCallback, /buildOAuthCallbackResponse/);
-  assert.match(statusRoute, /buildAuthStatusResponse/);
+  assert.match(statusRoute, /buildAuthStatusPayload/);
   assert.match(logoutRoute, /buildLogoutResponse/);
   assert.doesNotMatch(combined, /GOOGLE_CLIENT_SECRET|MICROSOFT_CLIENT_SECRET/);
   assert.doesNotMatch(combined, /Mail\.Read|Mail\.ReadWrite|Calendars\.Read|Contacts\.Read|Files\.Read/);
