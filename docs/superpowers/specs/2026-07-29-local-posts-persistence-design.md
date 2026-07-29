@@ -26,8 +26,14 @@ This phase keeps the existing safety boundary: no deployment, no push, no produc
 - No real media upload.
 - No Cloudflare R2.
 - No image scanning service.
-- No comments, likes, bookmarks, reports, private messages, or browsing history in this phase.
-- No admin moderation UI implementation in this phase.
+- No likes.
+- No bookmarks.
+- No reports.
+- No comments.
+- No private messages.
+- No browsing history.
+- No real image processing, resizing, format conversion, EXIF parsing, or content moderation.
+- No admin moderation UI or admin approval/publish implementation in this phase.
 - No public deployment or public API enablement.
 
 ## Scope
@@ -96,6 +102,34 @@ Initial P1 rule:
 - Public feed queries return only `published` posts.
 - Local tests may seed `published` rows to verify feed/detail reads.
 - Admin publishing is out of scope for P1 and belongs to P3.
+
+## Status Machine
+
+`posts.status` is deliberately broader than the first write path so future admin work does not require a second schema rewrite.
+
+Allowed states:
+
+- `pending_review`: default for every user-created post in P1.
+- `published`: visible in public feed/detail reads.
+- `hidden`: removed from public surfaces without deleting the row.
+- `deleted`: soft-deleted row, not returned to normal user reads.
+
+Allowed transitions in P1:
+
+- New post -> `pending_review`.
+- No user-controlled transition from `pending_review` to `published`.
+- No user-controlled transition to `hidden` or `deleted`.
+
+Reserved for later phases:
+
+- `pending_review` -> `published`: administrator approval.
+- `published` -> `hidden`: administrator moderation.
+- Any visible state -> `deleted`: owner/admin soft delete.
+
+Invalid transitions:
+
+- Any client request that submits or implies `published`, `hidden`, or `deleted` is ignored or rejected as `invalid_payload`.
+- Any route that would expose a non-owner pending post is rejected or returns not found, depending on the future read-route contract.
 
 ### `post_images`
 
@@ -202,6 +236,20 @@ Failure responses:
 - `400 invalid_image_metadata`: image metadata violates limits.
 - `503 post_storage_unavailable`: missing local DB/secret or repository error.
 
+Error envelope:
+
+```json
+{
+  "ok": false,
+  "error": {
+    "code": "admission_required",
+    "message": "Admission is required before creating posts."
+  }
+}
+```
+
+Error messages must stay generic. They must not reveal whether a user id exists, which admission grant is missing, whether a session hash matched, or any provider identity detail.
+
 Response must never include:
 
 - `provider_identity_hash`
@@ -272,6 +320,16 @@ P1 can implement writes first and leave read helpers with tests if needed by rou
 - Text is normalized and length-limited before persistence.
 - URLs in image metadata are optional and only for local/test placeholders.
 - Write routes still need CSRF before production enablement. P1 is local-only and must remain behind local test gates.
+
+No sensitive field may be added to `posts`, `post_images`, API responses, or test fixtures:
+
+- No `provider_identity_hash`.
+- No `session_id_hash`.
+- No raw provider subject.
+- No raw session id.
+- No access token.
+- No refresh token.
+- No secret.
 
 ## Local D1 And Migration Strategy
 
@@ -378,6 +436,13 @@ Forbidden in P1 implementation:
 - Production OAuth secrets.
 - Real OAuth provider calls.
 - R2 bucket or upload URL creation.
+- Likes.
+- Bookmarks.
+- Reports.
+- Comments.
+- Real image upload.
+- Real image processing.
+- Admin review/publish actions.
 - Deployment.
 - Push.
 - Public route exposure beyond local build/test.
