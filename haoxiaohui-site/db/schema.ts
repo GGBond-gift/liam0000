@@ -11,6 +11,7 @@ export const admissionGrantStatuses = [
 ] as const;
 export const postStatuses = ["pending_review", "published", "hidden", "deleted"] as const;
 export const postVisibilities = ["public", "followers", "private"] as const;
+export const adminAuditActions = ["post.hide"] as const;
 
 export const users = sqliteTable(
   "users",
@@ -189,5 +190,64 @@ export const postImages = sqliteTable(
   },
   (table) => ({
     postImagesPostPositionUnique: uniqueIndex("post_images_post_position_unique").on(table.postId, table.position),
+  }),
+);
+
+export const adminAuditLogs = sqliteTable(
+  "admin_audit_logs",
+  {
+    id: text("id").primaryKey(),
+    actorUserId: text("actor_user_id")
+      .notNull()
+      .references(() => users.id),
+    action: text("action", { enum: adminAuditActions }).notNull(),
+    targetType: text("target_type").notNull(),
+    targetId: text("target_id").notNull(),
+    reason: text("reason").notNull(),
+    metadataJson: text("metadata_json").notNull(),
+    createdAt: integer("created_at", { mode: "number" }).notNull(),
+    requestId: text("request_id").notNull(),
+    actorSessionHashPrefix: text("actor_session_hash_prefix"),
+  },
+  (table) => ({
+    adminAuditActorCreatedLookup: index("admin_audit_actor_created_lookup").on(
+      table.actorUserId,
+      table.createdAt,
+    ),
+    adminAuditTargetLookup: index("admin_audit_target_lookup").on(
+      table.targetType,
+      table.targetId,
+      table.createdAt,
+    ),
+    adminAuditActionCreatedLookup: index("admin_audit_action_created_lookup").on(
+      table.action,
+      table.createdAt,
+    ),
+  }),
+);
+
+export const adminActionNonces = sqliteTable(
+  "admin_action_nonces",
+  {
+    id: text("id").primaryKey(),
+    nonceHash: text("nonce_hash").notNull(),
+    actorUserId: text("actor_user_id")
+      .notNull()
+      .references(() => users.id),
+    action: text("action", { enum: adminAuditActions }).notNull(),
+    targetType: text("target_type").notNull(),
+    targetId: text("target_id").notNull(),
+    createdAt: integer("created_at", { mode: "number" }).notNull(),
+    expiresAt: integer("expires_at", { mode: "number" }).notNull(),
+    usedAt: integer("used_at", { mode: "number" }),
+  },
+  (table) => ({
+    adminActionNoncesHashUnique: uniqueIndex("admin_action_nonces_hash_unique").on(
+      table.nonceHash,
+    ),
+    adminActionNoncesActorLookup: index("admin_action_nonces_actor_lookup").on(
+      table.actorUserId,
+      table.createdAt,
+    ),
   }),
 );

@@ -195,3 +195,78 @@ test("local D1 harness applies posts migration and enforces image ordering uniqu
     close();
   }
 });
+
+test("local D1 applies admin audit migration and enforces nonce uniqueness", async () => {
+  const { db, close } = await createLocalD1({
+    migrationsDir: new URL("../drizzle/", import.meta.url),
+  });
+
+  try {
+    await db
+      .prepare(
+        `insert into users (
+          id, provider, provider_identity_hash, display_name, avatar_url, role,
+          created_at, updated_at, disabled_at
+        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind("admin-schema-1", "google", "admin-identity-hash", "Admin", null, "admin", 1, 1, null)
+      .run();
+
+    await db
+      .prepare(
+        `insert into admin_action_nonces (
+          id, nonce_hash, actor_user_id, action, target_type, target_id,
+          created_at, expires_at, used_at
+        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind("nonce-1", "nonce-hash-1", "admin-schema-1", "post.hide", "post", "post-1", 1, 60001, null)
+      .run();
+
+    await assert.rejects(
+      () =>
+        db
+          .prepare(
+            `insert into admin_action_nonces (
+              id, nonce_hash, actor_user_id, action, target_type, target_id,
+              created_at, expires_at, used_at
+            ) values (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(
+            "nonce-duplicate",
+            "nonce-hash-1",
+            "admin-schema-1",
+            "post.hide",
+            "post",
+            "post-1",
+            2,
+            60002,
+            null,
+          )
+          .run(),
+      /UNIQUE/,
+    );
+
+    await db
+      .prepare(
+        `insert into admin_audit_logs (
+          id, actor_user_id, action, target_type, target_id, reason,
+          metadata_json, created_at, request_id, actor_session_hash_prefix
+        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        "audit-1",
+        "admin-schema-1",
+        "post.hide",
+        "post",
+        "post-1",
+        "违反社区规则",
+        "{\"previousStatus\":\"published\",\"nextStatus\":\"hidden\"}",
+        3,
+        "request-1",
+        "abcdef123456",
+      )
+      .run();
+  } finally {
+    close();
+  }
+});

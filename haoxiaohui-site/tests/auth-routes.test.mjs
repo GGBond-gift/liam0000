@@ -44,10 +44,12 @@ async function withLocalPersistenceMode(callback, { db = undefined } = {}) {
   const originalMode = process.env.HXH_OAUTH_CALLBACK_ENV;
   const originalIdentitySecret = process.env.AUTH_IDENTITY_HASH_SECRET;
   const originalSessionSecret = process.env.AUTH_SESSION_HASH_SECRET;
+  const originalAdminNonceSecret = process.env.ADMIN_ACTION_NONCE_SECRET;
   const originalDb = globalThis.__HXH_LOCAL_D1_DB;
   process.env.HXH_OAUTH_CALLBACK_ENV = "local-persistence";
   process.env.AUTH_IDENTITY_HASH_SECRET = "local-route-identity-secret";
   process.env.AUTH_SESSION_HASH_SECRET = "local-route-session-secret";
+  process.env.ADMIN_ACTION_NONCE_SECRET = "local-route-admin-nonce-secret";
   if (db) globalThis.__HXH_LOCAL_D1_DB = db;
 
   try {
@@ -56,6 +58,7 @@ async function withLocalPersistenceMode(callback, { db = undefined } = {}) {
     restoreEnv("HXH_OAUTH_CALLBACK_ENV", originalMode);
     restoreEnv("AUTH_IDENTITY_HASH_SECRET", originalIdentitySecret);
     restoreEnv("AUTH_SESSION_HASH_SECRET", originalSessionSecret);
+    restoreEnv("ADMIN_ACTION_NONCE_SECRET", originalAdminNonceSecret);
     if (originalDb === undefined) {
       delete globalThis.__HXH_LOCAL_D1_DB;
     } else {
@@ -783,6 +786,238 @@ test("admitted local user can create a pending post without leaking sensitive fi
     assert.equal(serialized.includes("identity-hash"), false);
     assert.equal(serialized.includes("token"), false);
     assert.equal(serialized.includes("secret"), false);
+  } finally {
+    close();
+  }
+});
+
+test("admin status returns 401 for guests and 403 for normal users", async () => {
+  const { db, close } = await createLocalD1({
+    migrationsDir: new URL("../drizzle/", import.meta.url),
+  });
+
+  try {
+    const guest = await withLocalPersistenceMode(() => request("/api/admin/status"), { db });
+    assert.equal(guest.status, 401);
+    assert.equal((await guest.json()).error.code, "login_required");
+
+    const { sessionValue } = await withLocalPersistenceMode(
+      () => createAdmittedSession({ db, state: "state-admin-normal" }),
+      { db },
+    );
+    const normal = await withLocalPersistenceMode(
+      () => request("/api/admin/status", { headers: { cookie: `hxh_session=${sessionValue}` } }),
+      { db },
+    );
+    assert.equal(normal.status, 403);
+    assert.equal((await normal.json()).error.code, "admin_required");
+  } finally {
+    close();
+  }
+});
+
+test("admin status returns minimal allowed response for admin", async () => {
+  const { db, close } = await createLocalD1({
+    migrationsDir: new URL("../drizzle/", import.meta.url),
+  });
+
+  try {
+    const { sessionValue, userId } = await withLocalPersistenceMode(
+      () => createAdmittedSession({ db, state: "state-admin-ok" }),
+      { db },
+    );
+    await db.prepare("update users set role = 'admin' where id = ?").bind(userId).run();
+
+    const response = await withLocalPersistenceMode(
+      () => request("/api/admin/status", { headers: { cookie: `hxh_session=${sessionValue}` } }),
+      { db },
+    );
+    const body = await response.json();
+    const serialized = JSON.stringify(body);
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(body.admin, { allowed: true, role: "admin" });
+    assert.equal(typeof body.counts.pendingPosts, "number");
+    assert.equal(serialized.includes("providerIdentityHash"), false);
+    assert.equal(serialized.includes("sessionIdHash"), false);
+    assert.equal(serialized.includes("secret"), false);
+  } finally {
+    close();
+  }
+});
+
+test("admin hide route requires nonce, reason, and writes audit", async () => {
+  const { db, close } = await createLocalD1({
+    migrationsDir: new URL("../drizzle/", import.meta.url),
+  });
+
+  try {
+    const { sessionValue, userId } = await withLocalPersistenceMode(
+      () => createAdmittedSession({ db, state: "state-admin-hide" }),
+      { db },
+    );
+    await db.prepare("update users set role = 'admin' where id = ?").bind(userId).run();
+    await db
+      .prepare(
+        `insert into posts (
+          id,
+          author_user_id,
+          title,
+          body,
+          status,
+          visibility,
+          created_at,
+          updated_at,
+          published_at,
+          hidden_at,
+          deleted_at,
+          image_count,
+          view_count,
+          bookmark_count,
+          comment_count
+        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        "post-admin-hide-1",
+        userId,
+        "Title",
+        "Body",
+        "published",
+        "public",
+        1,
+        1,
+        null,
+        null,
+        null,
+        0,
+        0,
+        0,
+        0,
+      )
+      .run();
+
+    const nonceResponse = await withLocalPersistenceMode(
+      () =>
+        request("/api/admin/actions/nonce", {
+          method: "POST",
+          headers: { "content-type": "application/json", cookie: `hxh_session=${sessionValue}` },
+          body: JSON.stringify({ action: "post.hide", targetType: "post", targetId: "post-admin-hide-1" }),
+        }),
+      { db },
+    );
+    const nonceBody = await nonceResponse.json();
+    assert.equal(nonceResponse.status, 201);
+    assert.equal(typeof nonceBody.actionNonce, "string");
+
+    const hideResponse = await withLocalPersistenceMode(
+      () =>
+        request("/api/admin/content/post-admin-hide-1/hide", {
+          method: "POST",
+          headers: { "content-type": "application/json", cookie: `hxh_session=${sessionValue}` },
+          body: JSON.stringify({ reason: "违反社区规则", actionNonce: nonceBody.actionNonce }),
+        }),
+      { db },
+    );
+    const hideBody = await hideResponse.json();
+    const post = await db.prepare("select status, hidden_at from posts where id = ?").bind("post-admin-hide-1").first();
+    const audit = await db
+      .prepare("select action, target_id, reason from admin_audit_logs where target_id = ?")
+      .bind("post-admin-hide-1")
+      .first();
+
+    assert.equal(hideResponse.status, 200);
+    assert.deepEqual(hideBody.post, { id: "post-admin-hide-1", status: "hidden" });
+    assert.equal(post.status, "hidden");
+    assert.equal(typeof post.hidden_at, "number");
+    assert.equal(audit.action, "post.hide");
+    assert.equal(audit.reason, "违反社区规则");
+  } finally {
+    close();
+  }
+});
+
+test("admin hide route rejects nonce replay", async () => {
+  const { db, close } = await createLocalD1({
+    migrationsDir: new URL("../drizzle/", import.meta.url),
+  });
+
+  try {
+    const { sessionValue, userId } = await withLocalPersistenceMode(
+      () => createAdmittedSession({ db, state: "state-admin-replay" }),
+      { db },
+    );
+    await db.prepare("update users set role = 'admin' where id = ?").bind(userId).run();
+    await db
+      .prepare(
+        `insert into posts (
+          id,
+          author_user_id,
+          title,
+          body,
+          status,
+          visibility,
+          created_at,
+          updated_at,
+          published_at,
+          hidden_at,
+          deleted_at,
+          image_count,
+          view_count,
+          bookmark_count,
+          comment_count
+        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        "post-admin-replay-1",
+        userId,
+        "Title",
+        "Body",
+        "published",
+        "public",
+        1,
+        1,
+        null,
+        null,
+        null,
+        0,
+        0,
+        0,
+        0,
+      )
+      .run();
+
+    const nonceResponse = await withLocalPersistenceMode(
+      () =>
+        request("/api/admin/actions/nonce", {
+          method: "POST",
+          headers: { "content-type": "application/json", cookie: `hxh_session=${sessionValue}` },
+          body: JSON.stringify({ action: "post.hide", targetType: "post", targetId: "post-admin-replay-1" }),
+        }),
+      { db },
+    );
+    const { actionNonce } = await nonceResponse.json();
+
+    await withLocalPersistenceMode(
+      () =>
+        request("/api/admin/content/post-admin-replay-1/hide", {
+          method: "POST",
+          headers: { "content-type": "application/json", cookie: `hxh_session=${sessionValue}` },
+          body: JSON.stringify({ reason: "违反社区规则", actionNonce }),
+        }),
+      { db },
+    );
+    const replay = await withLocalPersistenceMode(
+      () =>
+        request("/api/admin/content/post-admin-replay-1/hide", {
+          method: "POST",
+          headers: { "content-type": "application/json", cookie: `hxh_session=${sessionValue}` },
+          body: JSON.stringify({ reason: "违反社区规则", actionNonce }),
+        }),
+      { db },
+    );
+    const body = await replay.json();
+    assert.equal(replay.status, 409);
+    assert.equal(body.error.code, "action_nonce_reused");
   } finally {
     close();
   }

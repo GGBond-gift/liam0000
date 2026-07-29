@@ -117,3 +117,44 @@ test("generated migration creates posts and post_images constraints", async () =
   assert.match(migrationText, /FOREIGN KEY \([`"]author_user_id[`"]\) REFERENCES [`"]users[`"]\([`"]id[`"]\)/);
   assert.match(migrationText, /FOREIGN KEY \([`"]post_id[`"]\) REFERENCES [`"]posts[`"]\([`"]id[`"]\)/);
 });
+
+test("admin schema declares audit logs and action nonces", async () => {
+  const source = await readFile(schemaPath, "utf8");
+
+  assert.match(source, /export const adminAuditActions = \[/);
+  assert.match(source, /"post.hide"/);
+  assert.match(source, /export const adminAuditLogs = sqliteTable\(\s*"admin_audit_logs"/);
+  assert.match(source, /actorUserId: text\("actor_user_id"\)/);
+  assert.match(source, /actorSessionHashPrefix: text\("actor_session_hash_prefix"\)/);
+  assert.match(source, /adminAuditActorCreatedLookup/);
+  assert.match(source, /adminAuditTargetLookup/);
+  assert.match(source, /adminAuditActionCreatedLookup/);
+  assert.match(source, /export const adminActionNonces = sqliteTable\(\s*"admin_action_nonces"/);
+  assert.match(source, /nonceHash: text\("nonce_hash"\)\.notNull\(\)/);
+  assert.match(source, /adminActionNoncesHashUnique/);
+  assert.match(source, /uniqueIndex\("admin_action_nonces_hash_unique"\)/);
+  assert.doesNotMatch(source, /raw_session/i);
+  assert.doesNotMatch(source, /provider_subject/i);
+  assert.doesNotMatch(source, /\baccess[_A-Z]?token\b/i);
+  assert.doesNotMatch(source, /\brefresh[_A-Z]?token\b/i);
+  assert.doesNotMatch(source, /\bsecret\b/i);
+});
+
+test("generated migration creates admin audit and nonce constraints", async () => {
+  const drizzleDir = new URL("../drizzle/", import.meta.url);
+  const files = await readdir(drizzleDir);
+  const migrationText = (
+    await Promise.all(
+      files
+        .filter((file) => file.endsWith(".sql"))
+        .sort()
+        .map((file) => readFile(new URL(file, drizzleDir), "utf8")),
+    )
+  ).join("\n");
+
+  assert.match(migrationText, /CREATE TABLE [`"]admin_audit_logs[`"]/);
+  assert.match(migrationText, /CREATE TABLE [`"]admin_action_nonces[`"]/);
+  assert.match(migrationText, /CREATE UNIQUE INDEX [`"]admin_action_nonces_hash_unique[`"]/);
+  assert.match(migrationText, /CREATE INDEX [`"]admin_audit_actor_created_lookup[`"]/);
+  assert.match(migrationText, /CREATE INDEX [`"]admin_audit_target_lookup[`"]/);
+});
