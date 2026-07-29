@@ -205,3 +205,58 @@ test("admission submit fails closed without persistent authenticated session", a
   assert.equal(serialized.includes("token"), false);
   assert.equal(serialized.includes("secret"), false);
 });
+
+test("callback local-persistence fails before provider exchange when DB is absent", async () => {
+  const original = process.env.HXH_OAUTH_CALLBACK_ENV;
+  process.env.HXH_OAUTH_CALLBACK_ENV = "local-persistence";
+  try {
+    const response = await request(
+      "/api/auth/google/callback?code=local-code&state=state-123",
+      { headers: { cookie: stateCookie() } },
+    );
+
+    assert.equal(response.status, 503);
+    assert.equal(await response.text(), "auth_storage_unavailable");
+    assert.equal(response.headers.get("set-cookie")?.includes("hxh_session=") ?? false, false);
+  } finally {
+    if (original === undefined) delete process.env.HXH_OAUTH_CALLBACK_ENV;
+    else process.env.HXH_OAUTH_CALLBACK_ENV = original;
+  }
+});
+
+test("callback unknown gate remains not found", async () => {
+  const original = process.env.HXH_OAUTH_CALLBACK_ENV;
+  process.env.HXH_OAUTH_CALLBACK_ENV = "unexpected-mode";
+  try {
+    const response = await request(
+      "/api/auth/microsoft/callback?code=local-code&state=state-123",
+      { headers: { cookie: stateCookie() } },
+    );
+
+    assert.equal(response.status, 404);
+    assert.equal(await response.text(), "Not found");
+  } finally {
+    if (original === undefined) delete process.env.HXH_OAUTH_CALLBACK_ENV;
+    else process.env.HXH_OAUTH_CALLBACK_ENV = original;
+  }
+});
+
+test("auth status with persistence gate and missing DB leaks no sensitive fields", async () => {
+  const original = process.env.HXH_OAUTH_CALLBACK_ENV;
+  process.env.HXH_OAUTH_CALLBACK_ENV = "local-persistence";
+  try {
+    const response = await request("/api/auth/status", {
+      headers: { cookie: "hxh_session=raw-session-cookie-value" },
+    });
+    const text = await response.text();
+
+    assert.equal([200, 503].includes(response.status), true);
+    assert.equal(text.includes("raw-session-cookie-value"), false);
+    assert.equal(text.includes("providerIdentityHash"), false);
+    assert.equal(text.includes("sessionIdHash"), false);
+    assert.equal(text.includes("secret"), false);
+  } finally {
+    if (original === undefined) delete process.env.HXH_OAUTH_CALLBACK_ENV;
+    else process.env.HXH_OAUTH_CALLBACK_ENV = original;
+  }
+});

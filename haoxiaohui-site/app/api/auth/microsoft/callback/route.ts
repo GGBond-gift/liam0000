@@ -1,7 +1,11 @@
 import { buildOAuthCallbackResponse } from "../../../../auth-core.mjs";
 
 export async function GET(request: Request) {
-  if (!isLocalCallbackEnabled()) {
+  const mode = readCallbackMode();
+  if (mode === "local-persistence") {
+    return new Response("auth_storage_unavailable", { status: 503 });
+  }
+  if (mode !== "local-development") {
     return new Response("Not found", { status: 404 });
   }
 
@@ -43,8 +47,8 @@ function toResponse(result: {
   return new Response(result.body, { headers, status: result.status });
 }
 
-function isLocalCallbackEnabled() {
-  return readProcessEnv().HXH_OAUTH_CALLBACK_ENV === "local-development";
+function readCallbackMode() {
+  return readProcessEnv().HXH_OAUTH_CALLBACK_ENV;
 }
 
 function readProcessEnv(): Record<string, string | undefined> {
