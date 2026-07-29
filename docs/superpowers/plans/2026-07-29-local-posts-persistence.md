@@ -456,7 +456,6 @@ test("admitted user creates pending review post and ordered image metadata", () 
         height: 960,
         mimeType: "image/jpeg",
         sizeBytes: 123456,
-        storageKey: "client-must-not-win",
       },
     ],
     now,
@@ -496,6 +495,22 @@ test("admitted user creates pending review post and ordered image metadata", () 
       createdAt: now,
     },
   ]);
+});
+
+test("image metadata rejects client submitted storageKey", () => {
+  resetIds();
+  assert.deepEqual(
+    buildPostCreationResult({
+      user: admittedUser,
+      admission: allowedAdmission,
+      title: "Title",
+      body: "Body",
+      images: [{ storageKey: "client-must-not-win" }],
+      now,
+      idFactory,
+    }),
+    { ok: false, error: "invalid_image_metadata" },
+  );
 });
 
 test("invalid text and forced status are rejected", () => {
