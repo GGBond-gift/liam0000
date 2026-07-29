@@ -1,3 +1,11 @@
+import { hashProviderIdentity, hashSessionId } from "./auth-hashing.mjs";
+import {
+  parseAuthSessionCookie,
+  prepareSessionCookieValue,
+  serializeAuthSessionCookie,
+} from "./auth-session-cookie.mjs";
+import { createRotatedSession, upsertOAuthUser } from "./auth-persistence.mjs";
+
 const OAUTH_SCOPE = "openid email profile";
 const SESSION_COOKIE_NAME = "hxh_session";
 const OAUTH_STATE_COOKIE_NAME = "hxh_oauth_state";
@@ -306,6 +314,139 @@ export async function buildOAuthCallbackResponse({
     location: safeReturnTo(verification.returnTo),
     setCookies: [
       serializeSessionCookie({ value: session.value, secure }),
+      clearStateCookie,
+    ],
+    body: "",
+  };
+}
+
+export async function buildPersistentOAuthCallbackResponse({
+  provider,
+  requestUrl,
+  cookieHeader,
+  exchangeCode,
+  repository,
+  env,
+  now,
+  randomBytes,
+  idFactory,
+  hashProviderIdentityForTest,
+}) {
+  const url = new URL(requestUrl);
+  const secure = url.protocol === "https:";
+  const clearStateCookie = serializeOAuthStateClearCookie({ secure });
+  const code = url.searchParams.get("code");
+  const identitySecret = env?.AUTH_IDENTITY_HASH_SECRET;
+  const sessionSecret = env?.AUTH_SESSION_HASH_SECRET;
+
+  if (!identitySecret || !sessionSecret || !repository) {
+    return {
+      status: 503,
+      location: null,
+      setCookies: [clearStateCookie],
+      body: "auth_storage_unavailable",
+    };
+  }
+
+  if (!code) {
+    return {
+      status: 400,
+      location: null,
+      setCookies: [clearStateCookie],
+      body: "missing_code",
+    };
+  }
+
+  const verification = verifyOAuthState({
+    state: url.searchParams.get("state"),
+    storedState: parseOAuthStateCookie(cookieHeader),
+    now,
+  });
+  if (!verification.ok) {
+    return {
+      status: 400,
+      location: null,
+      setCookies: [clearStateCookie],
+      body: verification.reason,
+    };
+  }
+
+  let profile;
+  try {
+    profile = await exchangeCode({
+      provider,
+      code,
+      redirectUri: `${url.origin}${url.pathname}`,
+    });
+  } catch {
+    return {
+      status: 502,
+      location: null,
+      setCookies: [clearStateCookie],
+      body: "exchange_failed",
+    };
+  }
+
+  if (!profile?.providerIdentity) {
+    return {
+      status: 401,
+      location: null,
+      setCookies: [clearStateCookie],
+      body: "oauth_profile_invalid",
+    };
+  }
+
+  const providerIdentityHash = await (hashProviderIdentityForTest || hashProviderIdentity)({
+    provider,
+    providerIdentity: profile.providerIdentity,
+    secret: identitySecret,
+  });
+  const userResult = await upsertOAuthUser({
+    repository,
+    provider,
+    providerIdentityHash,
+    displayName: profile.displayName,
+    avatarUrl: profile.avatarUrl || null,
+    now,
+    idFactory,
+  });
+
+  if (!userResult.ok) {
+    return {
+      status: 403,
+      location: null,
+      setCookies: [clearStateCookie],
+      body: "login_rejected",
+    };
+  }
+
+  const newSession = await prepareSessionCookieValue({
+    randomBytes,
+    hashSecret: sessionSecret,
+  });
+  const oldSession = parseAuthSessionCookie(cookieHeader);
+  const oldSessionIdHash = oldSession
+    ? await hashSessionId({ sessionId: oldSession.value, secret: sessionSecret })
+    : null;
+  await createRotatedSession({
+    repository,
+    userId: userResult.user.id,
+    oldSessionIdHash,
+    newSessionIdHash: newSession.sessionIdHash,
+    now,
+    ttlMs: DEFAULT_SESSION_MAX_AGE_SECONDS * 1000,
+    idFactory,
+  });
+
+  return {
+    status: 302,
+    location: safeReturnTo(verification.returnTo),
+    setCookies: [
+      serializeAuthSessionCookie({
+        value: newSession.rawSessionId,
+        secure,
+        maxAgeSeconds: DEFAULT_SESSION_MAX_AGE_SECONDS,
+      }),
       clearStateCookie,
     ],
     body: "",

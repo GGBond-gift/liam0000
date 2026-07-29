@@ -5,6 +5,7 @@ import {
   buildAuthStatusResponse,
   buildLogoutResponse,
   buildOAuthCallbackResponse,
+  buildPersistentOAuthCallbackResponse,
   buildOAuthStartResponse,
   createSessionRecord,
   createOAuthState,
@@ -425,4 +426,122 @@ test("rejects missing, malformed, and expired stored OAuth state", async () => {
     ]);
     assert.equal(exchanged, false);
   }
+});
+
+function persistentStateCookie({ value = "state-123", returnTo = "/wall" } = {}) {
+  return `hxh_oauth_state=${encodeURIComponent(JSON.stringify({
+    value,
+    returnTo,
+    expiresAt: Date.now() + 60_000,
+  }))}`;
+}
+
+function createCallbackRepository(seed = {}) {
+  const users = seed.users ?? [];
+  const sessions = seed.sessions ?? [];
+  return {
+    users,
+    sessions,
+    async findUserByProviderIdentity({ provider, providerIdentityHash }) {
+      return users.find((user) => user.provider === provider && user.providerIdentityHash === providerIdentityHash) ?? null;
+    },
+    async insertUser(user) {
+      users.push(user);
+      return user;
+    },
+    async updateUserSnapshot() {},
+    async findSessionByHash({ sessionIdHash }) {
+      return sessions.find((session) => session.sessionIdHash === sessionIdHash) ?? null;
+    },
+    async insertSession(session) {
+      sessions.push(session);
+      return session;
+    },
+    async revokeSessionByHash() {},
+  };
+}
+
+test("persistent callback creates hashed user and hashed session without storing raw identity", async () => {
+  const repository = createCallbackRepository();
+  const result = await buildPersistentOAuthCallbackResponse({
+    provider: "google",
+    requestUrl: "https://wwwhaoxiaohui.com/api/auth/google/callback?code=code-1&state=state-123",
+    cookieHeader: persistentStateCookie(),
+    exchangeCode: async () => ({ provider: "google", providerIdentity: "raw-google-user", displayName: "Macao", avatarUrl: null }),
+    repository,
+    env: { AUTH_IDENTITY_HASH_SECRET: "identity-secret", AUTH_SESSION_HASH_SECRET: "session-secret" },
+    now: Date.parse("2026-07-29T03:00:00.000Z"),
+    randomBytes: () => new Uint8Array(Array.from({ length: 32 }, (_, index) => index + 1)),
+    idFactory: (prefix) => `${prefix}-1`,
+  });
+  const serializedRepository = JSON.stringify(repository);
+
+  assert.equal(result.status, 302);
+  assert.equal(result.location, "/wall");
+  assert.match(result.setCookies[0], /^hxh_session=/);
+  assert.equal(serializedRepository.includes("raw-google-user"), false);
+  assert.equal(repository.users.length, 1);
+  assert.equal(repository.sessions.length, 1);
+});
+
+test("persistent callback reuses existing user on repeated provider identity", async () => {
+  const repository = createCallbackRepository({
+    users: [{ id: "user-existing", provider: "google", providerIdentityHash: "fixed-hash", displayName: "Old", avatarUrl: null, role: "user", disabledAt: null, createdAt: 1, updatedAt: 1 }],
+  });
+  const result = await buildPersistentOAuthCallbackResponse({
+    provider: "google",
+    requestUrl: "https://wwwhaoxiaohui.com/api/auth/google/callback?code=code-1&state=state-123",
+    cookieHeader: persistentStateCookie(),
+    exchangeCode: async () => ({ provider: "google", providerIdentity: "raw-google-user", displayName: "Macao", avatarUrl: null }),
+    repository,
+    env: { AUTH_IDENTITY_HASH_SECRET: "identity-secret", AUTH_SESSION_HASH_SECRET: "session-secret" },
+    now: Date.parse("2026-07-29T03:00:00.000Z"),
+    randomBytes: () => new Uint8Array(Array.from({ length: 32 }, (_, index) => index + 1)),
+    idFactory: (prefix) => `${prefix}-new`,
+    hashProviderIdentityForTest: async () => "fixed-hash",
+  });
+
+  assert.equal(result.status, 302);
+  assert.equal(repository.users.length, 1);
+  assert.equal(repository.sessions.length, 1);
+});
+
+test("persistent callback rejects state replay mismatch without session cookie", async () => {
+  const result = await buildPersistentOAuthCallbackResponse({
+    provider: "google",
+    requestUrl: "https://wwwhaoxiaohui.com/api/auth/google/callback?code=code-1&state=replayed-state",
+    cookieHeader: persistentStateCookie({ value: "state-123" }),
+    exchangeCode: async () => {
+      throw new Error("exchange must not run");
+    },
+    repository: createCallbackRepository(),
+    env: { AUTH_IDENTITY_HASH_SECRET: "identity-secret", AUTH_SESSION_HASH_SECRET: "session-secret" },
+    now: Date.now(),
+    randomBytes: () => new Uint8Array(32),
+    idFactory: (prefix) => `${prefix}-1`,
+  });
+
+  assert.equal(result.status, 400);
+  assert.equal(result.body, "state_mismatch");
+  assert.equal(result.setCookies.some((cookie) => cookie.startsWith("hxh_session=")), false);
+});
+
+test("persistent callback fails closed when hash secrets are missing", async () => {
+  const result = await buildPersistentOAuthCallbackResponse({
+    provider: "google",
+    requestUrl: "https://wwwhaoxiaohui.com/api/auth/google/callback?code=code-1&state=state-123",
+    cookieHeader: persistentStateCookie(),
+    exchangeCode: async () => {
+      throw new Error("exchange must not run");
+    },
+    repository: createCallbackRepository(),
+    env: {},
+    now: Date.now(),
+    randomBytes: () => new Uint8Array(32),
+    idFactory: (prefix) => `${prefix}-1`,
+  });
+
+  assert.equal(result.status, 503);
+  assert.equal(result.body, "auth_storage_unavailable");
+  assert.equal(result.setCookies.some((cookie) => cookie.startsWith("hxh_session=")), false);
 });
