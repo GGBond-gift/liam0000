@@ -64,6 +64,96 @@ async function withLocalPersistenceMode(callback, { db = undefined } = {}) {
   }
 }
 
+async function createAdmittedSession({ db, provider = "google", state = "state-posts" }) {
+  const callbackResponse = await request(
+    `/api/auth/${provider}/callback?code=local-code&state=${state}`,
+    { headers: { cookie: stateCookie({ value: state }) } },
+  );
+  const sessionCookie = callbackResponse.headers
+    .getSetCookie()
+    .find((cookie) => cookie.startsWith("hxh_session="));
+  const sessionValue = sessionCookie?.match(/^hxh_session=([^;]+);/)?.[1] ?? "";
+  assert.ok(sessionValue);
+
+  const user = await db
+    .prepare("select id from users order by created_at desc limit 1")
+    .first();
+  assert.ok(user);
+
+  await db
+    .prepare(
+      `insert into admission_attempts (
+        id,
+        attempt_nonce_hash,
+        user_id,
+        visitor_id_hash,
+        rule_version,
+        question_set_version,
+        period_key,
+        answers_hash,
+        correct_count,
+        total_count,
+        passed,
+        created_at,
+        client_window_key
+      ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(
+      `attempt-posts-${crypto.randomUUID()}`,
+      `nonce-posts-${crypto.randomUUID()}`,
+      user.id,
+      null,
+      "admission-v1",
+      "admission-questions-v1",
+      "2026Q3",
+      `answers-posts-${crypto.randomUUID()}`,
+      3,
+      3,
+      1,
+      Date.parse("2026-07-29T08:30:00.000Z"),
+      null,
+    )
+    .run();
+
+  const attempt = await db
+    .prepare("select id from admission_attempts where user_id = ? order by created_at desc limit 1")
+    .bind(user.id)
+    .first();
+
+  await db
+    .prepare(
+      `insert into admission_grants (
+        id,
+        user_id,
+        rule_version,
+        period_key,
+        source_attempt_id,
+        status,
+        granted_at,
+        expires_at,
+        revoked_at,
+        revoked_reason,
+        updated_at
+      ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(
+      `grant-posts-${crypto.randomUUID()}`,
+      user.id,
+      "admission-v1",
+      "2026Q3",
+      attempt.id,
+      "active",
+      Date.parse("2026-07-29T08:30:00.000Z"),
+      Date.parse("2026-10-01T00:00:00.000+08:00"),
+      null,
+      null,
+      Date.parse("2026-07-29T08:30:00.000Z"),
+    )
+    .run();
+
+  return { sessionValue, userId: user.id };
+}
+
 function restoreEnv(name, value) {
   if (value === undefined) {
     delete process.env[name];
@@ -460,5 +550,151 @@ test("auth status with persistence gate and missing DB leaks no sensitive fields
   } finally {
     if (original === undefined) delete process.env.HXH_OAUTH_CALLBACK_ENV;
     else process.env.HXH_OAUTH_CALLBACK_ENV = original;
+  }
+});
+
+test("post creation fails closed without local persistence storage", async () => {
+  const response = await withLocalPersistenceMode(() =>
+    request("/api/posts", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        cookie: "hxh_session=raw-session-cookie-value",
+      },
+      body: JSON.stringify({ title: "Library", body: "Study tonight", images: [] }),
+    }),
+  );
+  const body = await response.json();
+
+  assert.equal(response.status, 503);
+  assert.equal(body.ok, false);
+  assert.equal(body.error.code, "post_storage_unavailable");
+});
+
+test("post creation requires login before admission checks", async () => {
+  const { db, close } = await createLocalD1({
+    migrationsDir: new URL("../drizzle/", import.meta.url),
+  });
+
+  try {
+    const response = await withLocalPersistenceMode(
+      () =>
+        request("/api/posts", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ title: "Library", body: "Study tonight", images: [] }),
+        }),
+      { db },
+    );
+    const body = await response.json();
+
+    assert.equal(response.status, 401);
+    assert.equal(body.ok, false);
+    assert.equal(body.error.code, "login_required");
+  } finally {
+    close();
+  }
+});
+
+test("post creation requires current quarterly admission", async () => {
+  const { db, close } = await createLocalD1({
+    migrationsDir: new URL("../drizzle/", import.meta.url),
+  });
+
+  try {
+    let sessionValue = "";
+    await withLocalPersistenceMode(async () => {
+      const callbackResponse = await request(
+        "/api/auth/google/callback?code=local-code&state=state-post-no-admission",
+        { headers: { cookie: stateCookie({ value: "state-post-no-admission" }) } },
+      );
+      sessionValue =
+        callbackResponse.headers
+          .getSetCookie()
+          .find((cookie) => cookie.startsWith("hxh_session="))
+          ?.match(/^hxh_session=([^;]+);/)?.[1] ?? "";
+    }, { db });
+
+    const response = await withLocalPersistenceMode(
+      () =>
+        request("/api/posts", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            cookie: `hxh_session=${sessionValue}`,
+          },
+          body: JSON.stringify({ title: "Library", body: "Study tonight", images: [] }),
+        }),
+      { db },
+    );
+    const body = await response.json();
+
+    assert.equal(response.status, 403);
+    assert.equal(body.ok, false);
+    assert.equal(body.error.code, "admission_required");
+  } finally {
+    close();
+  }
+});
+
+test("admitted local user can create a pending post without leaking sensitive fields", async () => {
+  const { db, close } = await createLocalD1({
+    migrationsDir: new URL("../drizzle/", import.meta.url),
+  });
+
+  try {
+    const { sessionValue, userId } = await withLocalPersistenceMode(
+      () => createAdmittedSession({ db, state: "state-post-create" }),
+      { db },
+    );
+
+    const response = await withLocalPersistenceMode(
+      () =>
+        request("/api/posts", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            cookie: `hxh_session=${sessionValue}`,
+          },
+          body: JSON.stringify({
+            title: "Library study group",
+            body: "Anyone reviewing together tonight?",
+            images: [
+              {
+                placeholderUrl: "https://example.test/local-image-1.jpg",
+                altText: "Study area photo",
+                width: 720,
+                height: 960,
+                mimeType: "image/jpeg",
+                sizeBytes: 123456,
+              },
+            ],
+          }),
+        }),
+      { db },
+    );
+    const body = await response.json();
+    const serialized = JSON.stringify(body);
+    const stored = await db.prepare("select author_user_id, status, image_count from posts").first();
+    const image = await db.prepare("select post_id, position, storage_key from post_images").first();
+
+    assert.equal(response.status, 201);
+    assert.equal(body.ok, true);
+    assert.equal(body.post.title, "Library study group");
+    assert.equal(body.post.status, "pending_review");
+    assert.equal(body.post.visibility, "public");
+    assert.equal(body.post.imageCount, 1);
+    assert.equal(stored.author_user_id, userId);
+    assert.equal(stored.status, "pending_review");
+    assert.equal(stored.image_count, 1);
+    assert.equal(image.position, 0);
+    assert.equal(image.storage_key, null);
+    assert.equal(serialized.includes("providerIdentityHash"), false);
+    assert.equal(serialized.includes("sessionIdHash"), false);
+    assert.equal(serialized.includes("identity-hash"), false);
+    assert.equal(serialized.includes("token"), false);
+    assert.equal(serialized.includes("secret"), false);
+  } finally {
+    close();
   }
 });
