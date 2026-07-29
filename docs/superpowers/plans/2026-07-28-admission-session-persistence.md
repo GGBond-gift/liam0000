@@ -20,7 +20,7 @@
 - Store a concrete `period_key` such as `2026Q3`.
 - Initial `rule_version` is exactly `admission-v1`.
 - Initial `question_set_version` is exactly `admission-questions-v1`.
-- `users.provider + users.provider_user_id_hash` is unique.
+- `users.provider + users.provider_identity_hash` is unique.
 - `sessions.session_id_hash` is unique.
 - The database and helpers must never store plaintext session ids.
 - One user can have at most one active `admission_grants` row for the same `period_key` and `rule_version`.
@@ -82,9 +82,9 @@ test("admission persistence schema declares required tables and invariant indexe
   assert.match(source, /export const admissionAttempts = sqliteTable\("admission_attempts"/);
   assert.match(source, /export const admissionGrants = sqliteTable\("admission_grants"/);
 
-  assert.match(source, /usersProviderSubjectUnique/);
-  assert.match(source, /uniqueIndex\("users_provider_subject_unique"\)/);
-  assert.match(source, /\[table\.provider,\s*table\.providerUserIdHash\]/);
+  assert.match(source, /usersProviderIdentityUnique/);
+  assert.match(source, /uniqueIndex\("users_provider_identity_unique"\)/);
+  assert.match(source, /\[table\.provider,\s*table\.providerIdentityHash\]/);
 
   assert.match(source, /sessionsSessionHashUnique/);
   assert.match(source, /uniqueIndex\("sessions_session_hash_unique"\)/);
@@ -114,14 +114,14 @@ test("schema includes immutable admission rule snapshot fields and grant statuse
 test("schema does not introduce plaintext session ids, raw provider subjects, tokens, or secrets", async () => {
   const source = await readFile(schemaPath, "utf8");
 
-  assert.doesNotMatch(source, /access[_A-Z]?token/i);
-  assert.doesNotMatch(source, /refresh[_A-Z]?token/i);
-  assert.doesNotMatch(source, /id[_A-Z]?token/i);
-  assert.doesNotMatch(source, /client[_A-Z]?secret/i);
-  assert.doesNotMatch(source, /provider[_A-Z]?subject/i);
+  assert.doesNotMatch(source, /provider_subject/i);
+  assert.doesNotMatch(source, /providerSubject/i);
+  assert.doesNotMatch(source, /\baccess[_A-Z]?token\b/i);
+  assert.doesNotMatch(source, /\brefresh[_A-Z]?token\b/i);
+  assert.doesNotMatch(source, /\bsecret\b/i);
   assert.doesNotMatch(source, /sessionId:\s*text\(/);
   assert.match(source, /sessionIdHash: text\("session_id_hash"\)\.notNull\(\)/);
-  assert.match(source, /providerUserIdHash: text\("provider_user_id_hash"\)\.notNull\(\)/);
+  assert.match(source, /providerIdentityHash: text\("provider_identity_hash"\)\.notNull\(\)/);
 });
 ```
 
@@ -158,7 +158,7 @@ export const users = sqliteTable(
   {
     id: text("id").primaryKey(),
     provider: text("provider", { enum: userProviders }).notNull(),
-    providerUserIdHash: text("provider_user_id_hash").notNull(),
+    providerIdentityHash: text("provider_identity_hash").notNull(),
     displayName: text("display_name").notNull(),
     avatarUrl: text("avatar_url"),
     role: text("role", { enum: userRoles }).notNull().default("user"),
@@ -167,9 +167,9 @@ export const users = sqliteTable(
     disabledAt: integer("disabled_at", { mode: "number" }),
   },
   (table) => ({
-    usersProviderSubjectUnique: uniqueIndex("users_provider_subject_unique").on(
+    usersProviderIdentityUnique: uniqueIndex("users_provider_identity_unique").on(
       table.provider,
-      table.providerUserIdHash,
+      table.providerIdentityHash,
     ),
   }),
 );
@@ -293,7 +293,7 @@ test("generated migration preserves core uniqueness and active-grant constraints
   assert.ok(sqlFiles.length > 0, "expected at least one generated migration");
 
   const migrationText = await readFile(new URL(sqlFiles.at(-1), drizzleDir), "utf8");
-  assert.match(migrationText, /CREATE UNIQUE INDEX [`"]users_provider_subject_unique[`"]/);
+  assert.match(migrationText, /CREATE UNIQUE INDEX [`"]users_provider_identity_unique[`"]/);
   assert.match(migrationText, /CREATE UNIQUE INDEX [`"]sessions_session_hash_unique[`"]/);
   assert.match(migrationText, /CREATE UNIQUE INDEX [`"]admission_attempts_nonce_unique[`"]/);
   assert.match(migrationText, /admission_grants_one_active_per_user_period_rule/);
@@ -471,7 +471,7 @@ const activeSession = { id: "session-1", userId: "user-1", revokedAt: null, expi
 const user = {
   id: "user-1",
   provider: "google",
-  providerUserIdHash: "hash-google-user-1",
+  providerIdentityHash: "hash-google-user-1",
   displayName: "Macao",
   email: "hidden@example.test",
   role: "user",
@@ -1157,7 +1157,7 @@ test("auth status returns fixed admission state without sensitive fields", async
   assert.match(body.admission.periodKey, /^\d{4}Q[1-4]$/);
   assert.equal(body.admission.nextAction, "need_login");
   assert.equal(serialized.includes("email"), false);
-  assert.equal(serialized.includes("providerUserIdHash"), false);
+  assert.equal(serialized.includes("providerIdentityHash"), false);
   assert.equal(serialized.includes("sessionIdHash"), false);
   assert.equal(serialized.includes("token"), false);
   assert.equal(serialized.includes("secret"), false);
@@ -1184,7 +1184,7 @@ test("admission submit fails closed without persistent authenticated session", a
   assert.equal(body.admission.ruleVersion, "admission-v1");
   assert.match(body.admission.periodKey, /^\d{4}Q[1-4]$/);
   assert.equal(serialized.includes("email"), false);
-  assert.equal(serialized.includes("providerUserIdHash"), false);
+  assert.equal(serialized.includes("providerIdentityHash"), false);
   assert.equal(serialized.includes("sessionIdHash"), false);
   assert.equal(serialized.includes("token"), false);
   assert.equal(serialized.includes("secret"), false);

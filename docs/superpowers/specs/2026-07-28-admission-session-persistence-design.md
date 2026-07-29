@@ -78,7 +78,7 @@ Fields:
 
 - `id`: text primary key, server generated.
 - `provider`: text, allowed values `google` or `microsoft`.
-- `provider_user_id_hash`: text, hash of provider subject; never store raw provider subject.
+- `provider_identity_hash`: text, hash of provider identity; never store raw provider subject.
 - `display_name`: text, sanitized display name.
 - `avatar_url`: text nullable, future use.
 - `role`: text, allowed values `user` or `admin`; default `user`.
@@ -88,7 +88,7 @@ Fields:
 
 Hard invariant:
 
-- `users.provider + users.provider_user_id_hash` is unique.
+- `users.provider + users.provider_identity_hash` is unique.
 
 Sensitive-data rule:
 
@@ -356,7 +356,7 @@ Local-first migration flow:
 1. Add Drizzle schema definitions to `haoxiaohui-site/db/schema.ts`.
 2. Generate SQLite migration files with `npm.cmd run db:generate`.
 3. Review generated SQL for:
-   - Unique `users(provider, provider_user_id_hash)`.
+   - Unique `users(provider, provider_identity_hash)`.
    - Unique `sessions(session_id_hash)`.
    - Partial unique active grant index.
    - Required `rule_version`, `question_set_version`, and `period_key` fields.
@@ -371,7 +371,7 @@ D1 compatibility:
 
 Seed/test fixtures:
 
-- Test users use deterministic provider hashes like `hash-google-user-1`.
+- Test users use deterministic provider identity hashes like `hash-google-user-1`.
 - Test sessions use deterministic session hashes like `hash-session-1`.
 - Test attempts use deterministic nonce hashes like `hash-nonce-1`.
 - Test fixtures must not include real emails, real provider subjects, or real tokens.
@@ -397,7 +397,7 @@ This first phase only designs and implements local schema/migrations; production
 
 Verify:
 
-- `users.provider + provider_user_id_hash` unique.
+- `users.provider + provider_identity_hash` unique.
 - `sessions.session_id_hash` unique.
 - One active `admission_grants` row per `user_id + period_key + rule_version`.
 - Attempts require `rule_version`, `question_set_version`, and `period_key`.
