@@ -74,3 +74,46 @@ test("generated migration preserves core uniqueness and active-grant constraints
     /status["`]? in \('active','revoked','expired','superseded_by_rule_change'\)/,
   );
 });
+
+test("posts schema declares post tables, invariants, and indexes", async () => {
+  const source = await readFile(schemaPath, "utf8");
+
+  assert.match(source, /export const postStatuses = \[/);
+  assert.match(source, /"pending_review"/);
+  assert.match(source, /"published"/);
+  assert.match(source, /"hidden"/);
+  assert.match(source, /"deleted"/);
+  assert.match(source, /export const postVisibilities = \[/);
+  assert.match(source, /"public"/);
+  assert.match(source, /"followers"/);
+  assert.match(source, /"private"/);
+  assert.match(source, /export const posts = sqliteTable\(\s*"posts"/);
+  assert.match(source, /authorUserId: text\("author_user_id"\)/);
+  assert.match(source, /\.references\(\(\) => users\.id\)/);
+  assert.match(source, /status: text\("status", \{ enum: postStatuses \}\)/);
+  assert.match(source, /visibility: text\("visibility", \{ enum: postVisibilities \}\)/);
+  assert.match(source, /imageCount: integer\("image_count"/);
+  assert.match(source, /export const postImages = sqliteTable\(\s*"post_images"/);
+  assert.match(source, /postImagesPostPositionUnique/);
+  assert.match(source, /uniqueIndex\("post_images_post_position_unique"\)/);
+  assert.match(source, /\.on\(table\.postId, table\.position\)/);
+  assert.match(source, /postsStatusCreatedLookup/);
+  assert.match(source, /postsAuthorCreatedLookup/);
+});
+
+test("generated migration creates posts and post_images constraints", async () => {
+  const drizzleDir = new URL("../drizzle/", import.meta.url);
+  const files = await readdir(drizzleDir);
+  const sqlFiles = files.filter((file) => file.endsWith(".sql")).sort();
+  const migrationText = (
+    await Promise.all(sqlFiles.map((file) => readFile(new URL(file, drizzleDir), "utf8")))
+  ).join("\n");
+
+  assert.match(migrationText, /CREATE TABLE [`"]posts[`"]/);
+  assert.match(migrationText, /CREATE TABLE [`"]post_images[`"]/);
+  assert.match(migrationText, /CREATE UNIQUE INDEX [`"]post_images_post_position_unique[`"]/);
+  assert.match(migrationText, /CREATE INDEX [`"]posts_status_created_lookup[`"]/);
+  assert.match(migrationText, /CREATE INDEX [`"]posts_author_created_lookup[`"]/);
+  assert.match(migrationText, /FOREIGN KEY \([`"]author_user_id[`"]\) REFERENCES [`"]users[`"]\([`"]id[`"]\)/);
+  assert.match(migrationText, /FOREIGN KEY \([`"]post_id[`"]\) REFERENCES [`"]posts[`"]\([`"]id[`"]\)/);
+});

@@ -9,6 +9,8 @@ export const admissionGrantStatuses = [
   "expired",
   "superseded_by_rule_change",
 ] as const;
+export const postStatuses = ["pending_review", "published", "hidden", "deleted"] as const;
+export const postVisibilities = ["public", "followers", "private"] as const;
 
 export const users = sqliteTable(
   "users",
@@ -124,5 +126,68 @@ export const admissionGrants = sqliteTable(
       "admission_grants_status_check",
       sql`${table.status} in ('active','revoked','expired','superseded_by_rule_change')`,
     ),
+  }),
+);
+
+export const posts = sqliteTable(
+  "posts",
+  {
+    id: text("id").primaryKey(),
+    authorUserId: text("author_user_id")
+      .notNull()
+      .references(() => users.id),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    status: text("status", { enum: postStatuses }).notNull(),
+    visibility: text("visibility", { enum: postVisibilities }).notNull(),
+    createdAt: integer("created_at", { mode: "number" }).notNull(),
+    updatedAt: integer("updated_at", { mode: "number" }).notNull(),
+    publishedAt: integer("published_at", { mode: "number" }),
+    hiddenAt: integer("hidden_at", { mode: "number" }),
+    deletedAt: integer("deleted_at", { mode: "number" }),
+    imageCount: integer("image_count", { mode: "number" }).notNull().default(0),
+    viewCount: integer("view_count", { mode: "number" }).notNull().default(0),
+    bookmarkCount: integer("bookmark_count", { mode: "number" }).notNull().default(0),
+    commentCount: integer("comment_count", { mode: "number" }).notNull().default(0),
+  },
+  (table) => ({
+    postsAuthorCreatedLookup: index("posts_author_created_lookup").on(
+      table.authorUserId,
+      table.createdAt,
+    ),
+    postsStatusCreatedLookup: index("posts_status_created_lookup").on(
+      table.status,
+      table.createdAt,
+    ),
+    postsStatusCheck: check(
+      "posts_status_check",
+      sql`${table.status} in ('pending_review','published','hidden','deleted')`,
+    ),
+    postsVisibilityCheck: check(
+      "posts_visibility_check",
+      sql`${table.visibility} in ('public','followers','private')`,
+    ),
+  }),
+);
+
+export const postImages = sqliteTable(
+  "post_images",
+  {
+    id: text("id").primaryKey(),
+    postId: text("post_id")
+      .notNull()
+      .references(() => posts.id),
+    position: integer("position", { mode: "number" }).notNull(),
+    placeholderUrl: text("placeholder_url"),
+    storageKey: text("storage_key"),
+    altText: text("alt_text"),
+    width: integer("width", { mode: "number" }),
+    height: integer("height", { mode: "number" }),
+    mimeType: text("mime_type"),
+    sizeBytes: integer("size_bytes", { mode: "number" }),
+    createdAt: integer("created_at", { mode: "number" }).notNull(),
+  },
+  (table) => ({
+    postImagesPostPositionUnique: uniqueIndex("post_images_post_position_unique").on(table.postId, table.position),
   }),
 );

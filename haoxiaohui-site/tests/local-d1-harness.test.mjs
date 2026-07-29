@@ -63,3 +63,135 @@ test("local D1 harness applies migrations and exposes D1-shaped prepared stateme
     close();
   }
 });
+
+test("local D1 harness applies posts migration and enforces image ordering uniqueness", async () => {
+  const { db, close } = await createLocalD1({
+    migrationsDir: new URL("../drizzle/", import.meta.url),
+  });
+
+  try {
+    await db
+      .prepare(
+        `insert into users (
+          id,
+          provider,
+          provider_identity_hash,
+          display_name,
+          avatar_url,
+          role,
+          created_at,
+          updated_at,
+          disabled_at
+        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind("user-post-schema", "google", "identity-hash-post", "Macao", null, "user", 1, 1, null)
+      .run();
+
+    await db
+      .prepare(
+        `insert into posts (
+          id,
+          author_user_id,
+          title,
+          body,
+          status,
+          visibility,
+          created_at,
+          updated_at,
+          published_at,
+          hidden_at,
+          deleted_at,
+          image_count,
+          view_count,
+          bookmark_count,
+          comment_count
+        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        "post-schema-1",
+        "user-post-schema",
+        "Library study group",
+        "Anyone reviewing together tonight?",
+        "pending_review",
+        "public",
+        1,
+        1,
+        null,
+        null,
+        null,
+        1,
+        0,
+        0,
+        0,
+      )
+      .run();
+
+    await db
+      .prepare(
+        `insert into post_images (
+          id,
+          post_id,
+          position,
+          placeholder_url,
+          storage_key,
+          alt_text,
+          width,
+          height,
+          mime_type,
+          size_bytes,
+          created_at
+        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        "post-image-schema-1",
+        "post-schema-1",
+        0,
+        "https://example.test/image.jpg",
+        null,
+        "Study area photo",
+        720,
+        960,
+        "image/jpeg",
+        123456,
+        1,
+      )
+      .run();
+
+    await assert.rejects(
+      () =>
+        db
+          .prepare(
+            `insert into post_images (
+              id,
+              post_id,
+              position,
+              placeholder_url,
+              storage_key,
+              alt_text,
+              width,
+              height,
+              mime_type,
+              size_bytes,
+              created_at
+            ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(
+            "post-image-schema-duplicate",
+            "post-schema-1",
+            0,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            2,
+          )
+          .run(),
+      /UNIQUE/,
+    );
+  } finally {
+    close();
+  }
+});
