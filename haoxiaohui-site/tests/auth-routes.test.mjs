@@ -1,14 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createLocalD1 } from "./support/local-d1.mjs";
 
 const workerUrl = new URL(`../dist/server/index.js?route-tests=${process.pid}`,
   import.meta.url);
 const { default: worker } = await import(workerUrl.href);
 
-function request(path, init = {}) {
+function request(path, init = {}, envOverrides = {}) {
   return worker.fetch(
     new Request(`https://wwwhaoxiaohui.com${path}`, init),
-    { ASSETS: { fetch: async () => new Response("Not found", { status: 404 }) } },
+    {
+      ASSETS: { fetch: async () => new Response("Not found", { status: 404 }) },
+      ...envOverrides,
+    },
     { waitUntil() {}, passThroughOnException() {} },
   );
 }
@@ -33,6 +37,38 @@ async function withLocalCallbackMode(callback) {
     } else {
       process.env.HXH_OAUTH_CALLBACK_ENV = original;
     }
+  }
+}
+
+async function withLocalPersistenceMode(callback, { db = undefined } = {}) {
+  const originalMode = process.env.HXH_OAUTH_CALLBACK_ENV;
+  const originalIdentitySecret = process.env.AUTH_IDENTITY_HASH_SECRET;
+  const originalSessionSecret = process.env.AUTH_SESSION_HASH_SECRET;
+  const originalDb = globalThis.__HXH_LOCAL_D1_DB;
+  process.env.HXH_OAUTH_CALLBACK_ENV = "local-persistence";
+  process.env.AUTH_IDENTITY_HASH_SECRET = "local-route-identity-secret";
+  process.env.AUTH_SESSION_HASH_SECRET = "local-route-session-secret";
+  if (db) globalThis.__HXH_LOCAL_D1_DB = db;
+
+  try {
+    return await callback();
+  } finally {
+    restoreEnv("HXH_OAUTH_CALLBACK_ENV", originalMode);
+    restoreEnv("AUTH_IDENTITY_HASH_SECRET", originalIdentitySecret);
+    restoreEnv("AUTH_SESSION_HASH_SECRET", originalSessionSecret);
+    if (originalDb === undefined) {
+      delete globalThis.__HXH_LOCAL_D1_DB;
+    } else {
+      globalThis.__HXH_LOCAL_D1_DB = originalDb;
+    }
+  }
+}
+
+function restoreEnv(name, value) {
+  if (value === undefined) {
+    delete process.env[name];
+  } else {
+    process.env[name] = value;
   }
 }
 
@@ -221,6 +257,102 @@ test("callback local-persistence fails before provider exchange when DB is absen
   } finally {
     if (original === undefined) delete process.env.HXH_OAUTH_CALLBACK_ENV;
     else process.env.HXH_OAUTH_CALLBACK_ENV = original;
+  }
+});
+
+test("callback local-persistence stores hashed user and session in injected local D1", async () => {
+  const { db, close } = await createLocalD1({
+    migrationsDir: new URL("../drizzle/", import.meta.url),
+  });
+
+  try {
+    const response = await withLocalPersistenceMode(
+      () =>
+        request(
+          "/api/auth/google/callback?code=route-code-1&state=state-123",
+          { headers: { cookie: stateCookie({ returnTo: "/wall" }) } },
+        ),
+      { db },
+    );
+
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get("location"), "/wall");
+
+    const cookies = response.headers.getSetCookie();
+    const sessionCookie = cookies.find((cookie) => cookie.startsWith("hxh_session="));
+    assert.match(sessionCookie ?? "", /^hxh_session=[^;]+;/);
+    assert.match(sessionCookie ?? "", /HttpOnly/);
+
+    const rawSessionId = decodeURIComponent(
+      sessionCookie?.match(/^hxh_session=([^;]+);/)?.[1] ?? "",
+    );
+    assert.notEqual(rawSessionId, "");
+
+    const users = await db.prepare("select * from users").all();
+    const sessions = await db.prepare("select * from sessions").all();
+    const serializedStorage = JSON.stringify({ users, sessions });
+
+    assert.equal(users.results.length, 1);
+    assert.equal(sessions.results.length, 1);
+    assert.equal(users.results[0].provider, "google");
+    assert.match(users.results[0].provider_identity_hash, /^[a-f0-9]{64}$/);
+    assert.match(sessions.results[0].session_id_hash, /^[a-f0-9]{64}$/);
+    assert.equal(serializedStorage.includes("route-code-1"), false);
+    assert.equal(serializedStorage.includes("google-route-code-1"), false);
+    assert.equal(serializedStorage.includes(rawSessionId), false);
+    assert.equal(serializedStorage.includes("local-route-identity-secret"), false);
+    assert.equal(serializedStorage.includes("local-route-session-secret"), false);
+  } finally {
+    close();
+  }
+});
+
+test("auth status local-persistence resolves an injected D1 session without leaks", async () => {
+  const { db, close } = await createLocalD1({
+    migrationsDir: new URL("../drizzle/", import.meta.url),
+  });
+
+  try {
+    const callbackResponse = await withLocalPersistenceMode(
+      () =>
+        request(
+          "/api/auth/microsoft/callback?code=status-code-1&state=state-123",
+          { headers: { cookie: stateCookie({ returnTo: "/messages" }) } },
+        ),
+      { db },
+    );
+    const sessionCookie = callbackResponse.headers
+      .getSetCookie()
+      .find((cookie) => cookie.startsWith("hxh_session="));
+
+    const statusResponse = await withLocalPersistenceMode(
+      () =>
+        request("/api/auth/status", {
+          headers: { cookie: sessionCookie ?? "" },
+        }),
+      { db },
+    );
+    const body = await statusResponse.json();
+    const serialized = JSON.stringify(body);
+
+    assert.equal(callbackResponse.status, 302);
+    assert.equal(statusResponse.status, 200);
+    assert.equal(body.authenticated, true);
+    assert.deepEqual(body.user, {
+      displayName: "Microsoft local user",
+      provider: "microsoft",
+      role: "user",
+    });
+    assert.equal(body.admission.status, "need_admission");
+    assert.equal(body.admission.nextAction, "need_admission");
+    assert.match(body.admission.periodKey, /^\d{4}Q[1-4]$/);
+    assert.equal(serialized.includes("status-code-1"), false);
+    assert.equal(serialized.includes("providerIdentityHash"), false);
+    assert.equal(serialized.includes("sessionIdHash"), false);
+    assert.equal(serialized.includes("token"), false);
+    assert.equal(serialized.includes("secret"), false);
+  } finally {
+    close();
   }
 });
 
