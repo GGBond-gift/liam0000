@@ -1,5 +1,35 @@
 # Current Progress
 
+- 2026-07-29 17:01: Completed P1 authenticated post creation local persistence implementation and local verification. Task commits: `3ffb85f feat: add local post schema`; `67d9aaf docs: clarify post storage key validation`; `d5dbb67 feat: validate local post creation`; `e03150d fix: reject disabled post creators`; `b2f6db1 feat: persist local post records`; `1535e84 feat: add local post creation route`; `9155076 fix: enforce post admission before payload`. Completed scope: `posts`/`post_images` schema and migration, post creation validation helper, local D1 post/image repository, local-only `POST /api/posts`, login gate, admission gate before payload parsing, default `pending_review`, and image metadata-only persistence. Key security decisions: client-submitted `storageKey` returns `invalid_image_metadata`; disabled users are rejected using non-nullish `disabledAt`; route enforces admission before reading payload; success response returns only a safe post summary. Verification: focused schema/helper/repository command `node --test tests/admission-schema.test.mjs tests/local-d1-harness.test.mjs tests/post-creation.test.mjs tests/posts-d1-repository.test.mjs` passed 17/17; focused build + route command `npm.cmd run build; node --test tests/auth-routes.test.mjs` passed 21/21; full `npm.cmd test` passed 112/112; `npm.cmd run lint` passed with no findings; `git diff --check` exited 0 with CRLF warnings only. No deployment, push, production D1, production secrets, real OAuth provider token endpoint, R2 upload, real image processing, admin publish/review, likes/bookmarks/reports/comments, or public interface exposure was performed. Next recommendation: choose P2 administrator backend design spec if backend governance is priority, or P6 UI integration if product experience is priority.
+
+## 2026-07-29 Task 4 Review Finding: Admission Before Payload
+
+- Completed: Read project memo, applicable superpowers, current `/api/posts` route, auth route tests, and Task 4 report.
+- Root cause: `POST /api/posts` computes the admission decision before payload parsing, but does not enforce the `admission_required` response until `buildPostCreationResult`, after `readPostInput(request)`.
+- Key decision: Add one focused Worker route regression test proving an authenticated local-persistence user without admission gets `403 admission_required` even with malformed JSON.
+- Verification: RED focused route command from `haoxiaohui-site` (`npm.cmd run build; node --test tests/auth-routes.test.mjs`) built successfully and failed as expected with `400 !== 403` in `post creation requires admission before parsing malformed payload`; 20 passed and 1 failed.
+- Completed: Added route-level `if (!decision.admission.allowed)` before `readPostInput(request)` in `haoxiaohui-site/app/api/posts/route.ts`.
+- Verification: GREEN focused route command from `haoxiaohui-site` (`npm.cmd run build; node --test tests/auth-routes.test.mjs`) built successfully and passed 21/21.
+- Completed: Appended RED/GREEN evidence to `.superpowers/sdd/task-4-report.md`.
+- Completed: Staged only `haoxiaohui-site/app/api/posts/route.ts`, `haoxiaohui-site/tests/auth-routes.test.mjs`, and forced-add ignored `.superpowers/sdd/task-4-report.md`.
+- Completed: Created local commit `9155076 fix: enforce post admission before payload`.
+- Verification: Post-commit `git status --short --branch` shows remaining local modifications only in `.superpowers/sdd/task-1-report.md`, `.superpowers/sdd/task-3-report.md`, and `CURRENT_PROGRESS.md`.
+- Next: Return final status to user.
+
+## 2026-07-29 Task 4 POST /api/posts Route
+
+- Completed: Read `AGENTS.md` project memo, applicable superpowers, and `.superpowers/sdd/task-4-brief.md`.
+- Completed: Confirmed existing scratch files are uncommitted ledger/report changes and must stay out of the Task 4 product commit.
+- Key decision: Follow brief route order exactly: storage/mode gate, cookie/session, user, admission, payload, helper, repository insert.
+- Verification: RED route command from `haoxiaohui-site` ran `npm.cmd run build; node --test tests/auth-routes.test.mjs`; build passed and the 4 new `/api/posts` tests failed because `/api/posts` returned `Not Found` instead of the P1 JSON response.
+- Completed: Created `haoxiaohui-site/app/api/posts/route.ts` with local-only mode/storage gate, session cookie/hash lookup, active user check, current quarterly admission decision, payload read, `buildPostCreationResult`, repository inserts, and no-leak safe response.
+- Verification: GREEN focused command from `haoxiaohui-site` ran `npm.cmd run build; node --test tests/auth-routes.test.mjs`; build passed and route tests passed 20/20.
+- Completed: Wrote `.superpowers/sdd/task-4-report.md`.
+- Completed: Staged only `haoxiaohui-site/app/api/posts/route.ts` and `haoxiaohui-site/tests/auth-routes.test.mjs`.
+- Completed: Created local commit `1535e84 feat: add local post creation route`.
+- Verification: Post-commit `git status --short --branch` shows only pre-existing scratch/ledger modifications: `.superpowers/sdd/task-1-report.md`, `.superpowers/sdd/task-3-report.md`, and `CURRENT_PROGRESS.md`.
+- Next: Hand final Task 4 status to user.
+
 - 2026-07-29 16:23: Created local commit with message `fix: reject disabled post creators` for the P1 Task 2 disabled-user review finding. Commit includes `.superpowers/sdd/task-2-report.md`, `CURRENT_PROGRESS.md`, `haoxiaohui-site/app/post-creation.mjs`, and `haoxiaohui-site/tests/post-creation.test.mjs`. Focused final verification before commit: `node --test tests/post-creation.test.mjs` from `haoxiaohui-site` passed 7/7; `git diff --check -- .superpowers/sdd/task-2-report.md CURRENT_PROGRESS.md haoxiaohui-site/app/post-creation.mjs haoxiaohui-site/tests/post-creation.test.mjs` exited 0 with LF-to-CRLF warnings only. No deploy, push, production D1, secrets, OAuth endpoints, R2, or public interface changes were performed. Remaining known unrelated local modification: `.superpowers/sdd/task-1-report.md`.
 
 - 2026-07-29 16:22: Started and completed P1 Task 2 review finding fix locally. Root cause: `haoxiaohui-site/app/post-creation.mjs` used truthiness for `input.user.disabledAt`, so `{ disabledAt: 0 }` was treated as active despite the contract `disabledAt?: number | null` where non-nullish means disabled. TDD RED added `disabled user with zero disabledAt cannot create a post` in `haoxiaohui-site/tests/post-creation.test.mjs`; `node --test tests/post-creation.test.mjs` failed as expected with actual `{ ok: true, post, images: [] }` instead of `{ ok: false, error: "login_required" }`. GREEN changed the check to `input.user.disabledAt != null`; focused test passed 7/7 and `git diff --check -- haoxiaohui-site/app/post-creation.mjs haoxiaohui-site/tests/post-creation.test.mjs` exited 0 with LF-to-CRLF warnings only. Appended RED/GREEN evidence to `.superpowers/sdd/task-2-report.md`. Next: stage only relevant files and commit locally as `fix: reject disabled post creators`.
@@ -348,3 +378,34 @@
 - 2026-07-29 10:33: Admission/session persistence foundation completed locally. Added D1-compatible schema and migration, Beijing-quarter period helper, admission decision/status payload helper, session lifecycle helper, idempotent admission submit helper, and local fail-closed route contracts. Verification: fresh final `npm.cmd test` passed 66/66, `npm.cmd run lint` passed, and `git diff --check` passed. No production D1, real OAuth provider, production secret, deployment, public link update, push, or public API exposure was performed. Next: review the local foundation, then plan real D1 binding integration and production OAuth callback persistence behind a separate permission gate.
 
 - 2026-07-29 10:39: Addressed final code review findings for admission/session persistence. Fixed nonce idempotency so an existing attempt whose `userId` does not match the current user throws `attempt_nonce_owner_mismatch` before grant lookup or result return, preventing cross-user attempt leakage. Added database-level `admission_grants_status_check` CHECK constraint through Drizzle schema and migration `haoxiaohui-site/drizzle/0001_bent_randall_flagg.sql`; schema tests now verify the combined migration contract. Verification: `node --test tests/admission-submit.test.mjs` passed 4/4, `node --test tests/admission-schema.test.mjs` passed 4/4, final `npm.cmd test` passed 67/67, `npm.cmd run lint` passed, and `git diff --check` passed with LF-to-CRLF warnings only. No production D1, real OAuth provider, production secret, deployment, public link update, push, or public API exposure was performed. Next: rerun final review or proceed to the next permission-gated design phase.
+
+## 2026-07-29 Task 3 Local D1 Repository
+
+- Completed: Read project memo, superpowers guidance, and `.superpowers/sdd/task-3-brief.md`.
+- Completed: Added failing-first repository tests for post insertion, image ordering, privacy serialization, and published ordering.
+- Key decision: Keep `.superpowers` report/progress files as scratch outside product commit; product commit will only include repository implementation and tests.
+- Verification: RED test pending.
+- Next: Run `node --test tests/posts-d1-repository.test.mjs` from `haoxiaohui-site` and confirm module-not-found failure before production code.
+
+## 2026-07-29 Task 3 RED Confirmed
+
+- Completed: Ran focused RED command from `haoxiaohui-site`.
+- Verification: `node --test tests/posts-d1-repository.test.mjs` failed with `ERR_MODULE_NOT_FOUND` for `app/posts-d1-repository.mjs`, matching expected missing feature failure.
+- Completed: Added minimal `createPostsD1Repository(db)` implementation for post insert/read, image insert/list, and published post listing.
+- Next: Run focused GREEN command.
+
+## 2026-07-29 Task 3 GREEN Confirmed
+
+- Completed: Ran focused GREEN command from `haoxiaohui-site`.
+- Verification: `node --test tests/posts-d1-repository.test.mjs` passed with 2 tests.
+- Completed: Updated `.superpowers/sdd/task-3-report.md` with RED/GREEN evidence.
+- Key decision: Only product files will be staged for commit: `haoxiaohui-site/app/posts-d1-repository.mjs` and `haoxiaohui-site/tests/posts-d1-repository.test.mjs`.
+- Next: Inspect status/diff and create local commit `feat: persist local post records`.
+
+## 2026-07-29 Task 3 Commit Complete
+
+- Completed: Staged only `haoxiaohui-site/app/posts-d1-repository.mjs` and `haoxiaohui-site/tests/posts-d1-repository.test.mjs`.
+- Completed: Created local commit `b2f6db1 feat: persist local post records`.
+- Verification: Post-commit `node --test tests/posts-d1-repository.test.mjs` passed with 2 tests and 0 failures.
+- Current scratch left uncommitted: `.superpowers/sdd/task-1-report.md`, `.superpowers/sdd/task-3-report.md`, `CURRENT_PROGRESS.md`.
+- Next: Hand final status to user.

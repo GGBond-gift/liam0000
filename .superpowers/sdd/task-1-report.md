@@ -4,32 +4,53 @@
 
 DONE
 
-## Changed Files
+## Scope
 
-- `haoxiaohui-site/app/mail-core.mjs`
-- `haoxiaohui-site/tests/mail-core.test.mjs`
-- `CURRENT_PROGRESS.md` (project progress log)
+Implemented P1 Task 1: `posts` / `post_images` schema and migration tests for `haoxiaohui-site`.
+
+## TDD Evidence
+
+RED command from `haoxiaohui-site`:
+
+```powershell
+npm.cmd run build; node --test tests/admission-schema.test.mjs tests/local-d1-harness.test.mjs
+```
+
+RED result: build passed, focused tests failed as expected: 5 passed, 3 failed. Expected failures were missing `postStatuses`/`posts` schema, missing `posts`/`post_images` migration SQL, and local D1 `no such table: posts`.
+
+GREEN command from `haoxiaohui-site`:
+
+```powershell
+npm.cmd run build; node --test tests/admission-schema.test.mjs tests/local-d1-harness.test.mjs
+```
+
+GREEN result: build passed, focused tests passed: 8 passed, 0 failed.
+
+Additional check:
+
+```powershell
+git diff --check
+```
+
+Result: exit 0; only LF-to-CRLF warnings from Git.
+
+## Files Changed
+
+- `haoxiaohui-site/db/schema.ts`
+- `haoxiaohui-site/tests/admission-schema.test.mjs`
+- `haoxiaohui-site/tests/local-d1-harness.test.mjs`
+- `haoxiaohui-site/drizzle/0002_next_firebird.sql`
+- `haoxiaohui-site/drizzle/meta/_journal.json`
+- `haoxiaohui-site/drizzle/meta/0002_snapshot.json`
+
+Project progress log updated but not included in the Task 1 commit:
+
+- `CURRENT_PROGRESS.md`
 
 ## Commit
 
-Implementation commit: `5659a9e` (`feat: add outlook mail core builders`).
-
-## Tests
-
-- RED: `node --test tests/mail-core.test.mjs` failed as expected with `ERR_MODULE_NOT_FOUND` for the missing `app/mail-core.mjs` module.
-- GREEN: `node --test tests/mail-core.test.mjs` passed: 3 tests, 0 failures.
-- Full verification: `npm.cmd test` passed: build succeeded and 12 tests passed, 0 failures.
-- `git diff --check` reported no whitespace errors.
-
-## Self-Review
-
-- Token requests use `POST` and keep the client secret in `URLSearchParams` body only; it is not placed in the URL.
-- Send requests use the Graph `sendMail` endpoint, a fixed sender path, bearer authorization, HTML content, and `saveToSentItems: true`.
-- Recipients are trimmed, lowercased, length-checked, and format-validated.
-- The mail scope guard rejects the specified Outlook read scopes and accepts `Mail.Send`.
-- No production secrets were added, and no real Microsoft Graph request was made.
-- Login scopes and login token handling were not modified.
+`3ffb85ff4bda2d83845b0c0202b3b2586673b04d` - `feat: add local post schema`
 
 ## Concerns
 
-No blocking concerns. Real Graph integration, production credentials, and deployment configuration remain intentionally out of scope for Task 1.
+No blocking concerns. Local-only constraints were respected: no deploy, no push, no production D1, no production secrets, no OAuth provider token endpoint calls, no R2 buckets/uploads, and no public interface exposure.
