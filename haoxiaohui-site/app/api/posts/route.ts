@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     }
 
     const user = await authRepository.findUserById({ id: session.userId });
-    if (!user || user.disabledAt) {
+    if (!user || user.disabledAt != null) {
       await authRepository.revokeSessionByHash({ sessionIdHash, revokedAt: now });
       return errorResponse("login_required", "Login is required before creating posts.", 401);
     }
@@ -79,8 +79,7 @@ export async function POST(request: Request) {
       return errorResponse(result.error, messageFor(result.error), status);
     }
 
-    await postsRepository.insertPost(result.post);
-    await postsRepository.insertPostImages(result.images);
+    await postsRepository.insertPostWithImages(result.post, result.images);
 
     return Response.json(
       {

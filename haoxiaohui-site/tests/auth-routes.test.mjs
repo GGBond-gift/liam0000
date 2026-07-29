@@ -678,6 +678,54 @@ test("post creation requires admission before parsing malformed payload", async 
   }
 });
 
+test("disabled local user with zero disabled_at is rejected before payload or admission work", async () => {
+  const { db, close } = await createLocalD1({
+    migrationsDir: new URL("../drizzle/", import.meta.url),
+  });
+
+  try {
+    let sessionValue = "";
+    await withLocalPersistenceMode(async () => {
+      const callbackResponse = await request(
+        "/api/auth/google/callback?code=local-code&state=state-post-disabled-zero",
+        { headers: { cookie: stateCookie({ value: "state-post-disabled-zero" }) } },
+      );
+      sessionValue =
+        callbackResponse.headers
+          .getSetCookie()
+          .find((cookie) => cookie.startsWith("hxh_session="))
+          ?.match(/^hxh_session=([^;]+);/)?.[1] ?? "";
+    }, { db });
+    assert.notEqual(sessionValue, "");
+
+    await db.prepare("update users set disabled_at = 0").run();
+
+    const response = await withLocalPersistenceMode(
+      () =>
+        request("/api/posts", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            cookie: `hxh_session=${sessionValue}`,
+          },
+          body: "{ malformed json",
+        }),
+      { db },
+    );
+    const body = await response.json();
+    const session = await db.prepare("select revoked_at from sessions").first();
+    const posts = await db.prepare("select id from posts").all();
+
+    assert.equal(response.status, 401);
+    assert.equal(body.ok, false);
+    assert.equal(body.error.code, "login_required");
+    assert.notEqual(session.revoked_at, null);
+    assert.equal(posts.results.length, 0);
+  } finally {
+    close();
+  }
+});
+
 test("admitted local user can create a pending post without leaking sensitive fields", async () => {
   const { db, close } = await createLocalD1({
     migrationsDir: new URL("../drizzle/", import.meta.url),

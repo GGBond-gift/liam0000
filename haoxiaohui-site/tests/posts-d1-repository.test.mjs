@@ -90,6 +90,74 @@ test("posts repository inserts a post and ordered image metadata", async () => {
   });
 });
 
+test("posts repository rolls back post insert when image batch fails", async () => {
+  await withRepository(async (repository, db) => {
+    await assert.rejects(
+      () =>
+        repository.insertPostWithImages(
+          {
+            id: "post-batch-rollback",
+            authorUserId: "user-posts-1",
+            title: "Rollback",
+            body: "Duplicate image positions should fail atomically",
+            status: "pending_review",
+            visibility: "public",
+            createdAt: now,
+            updatedAt: now,
+            publishedAt: null,
+            hiddenAt: null,
+            deletedAt: null,
+            imageCount: 2,
+            viewCount: 0,
+            bookmarkCount: 0,
+            commentCount: 0,
+          },
+          [
+            {
+              id: "post-image-batch-0",
+              postId: "post-batch-rollback",
+              position: 0,
+              placeholderUrl: "https://example.test/first.jpg",
+              storageKey: null,
+              altText: "First",
+              width: 720,
+              height: 960,
+              mimeType: "image/jpeg",
+              sizeBytes: 100,
+              createdAt: now,
+            },
+            {
+              id: "post-image-batch-1",
+              postId: "post-batch-rollback",
+              position: 0,
+              placeholderUrl: "https://example.test/duplicate.jpg",
+              storageKey: null,
+              altText: "Duplicate",
+              width: 720,
+              height: 960,
+              mimeType: "image/jpeg",
+              sizeBytes: 200,
+              createdAt: now,
+            },
+          ],
+        ),
+      /post_images_post_position_unique|UNIQUE constraint failed/,
+    );
+
+    const post = await db
+      .prepare("select id from posts where id = ?")
+      .bind("post-batch-rollback")
+      .first();
+    const images = await db
+      .prepare("select id from post_images where post_id = ?")
+      .bind("post-batch-rollback")
+      .all();
+
+    assert.equal(post, null);
+    assert.equal(images.results.length, 0);
+  });
+});
+
 test("posts repository lists only published posts newest first", async () => {
   await withRepository(async (repository) => {
     await repository.insertPost({
@@ -136,6 +204,23 @@ test("posts repository lists only published posts newest first", async () => {
       createdAt: now + 3,
       updatedAt: now + 3,
       publishedAt: now + 3,
+      hiddenAt: null,
+      deletedAt: null,
+      imageCount: 0,
+      viewCount: 0,
+      bookmarkCount: 0,
+      commentCount: 0,
+    });
+    await repository.insertPost({
+      id: "post-published-private",
+      authorUserId: "user-posts-1",
+      title: "Private",
+      body: "Published but not public",
+      status: "published",
+      visibility: "private",
+      createdAt: now + 4,
+      updatedAt: now + 4,
+      publishedAt: now + 4,
       hiddenAt: null,
       deletedAt: null,
       imageCount: 0,

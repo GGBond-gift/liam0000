@@ -32,6 +32,29 @@ class LocalD1Database {
   prepare(sql) {
     return new LocalD1PreparedStatement(this.sqlite, sql, []);
   }
+
+  async batch(statements) {
+    this.sqlite.exec("BEGIN");
+    const results = [];
+
+    try {
+      for (const statement of statements) {
+        const result = this.sqlite.prepare(statement.sql).run(...statement.params);
+        results.push({
+          meta: {
+            changes: Number(result.changes),
+            last_row_id: Number(result.lastInsertRowid),
+          },
+          success: true,
+        });
+      }
+      this.sqlite.exec("COMMIT");
+      return results;
+    } catch (error) {
+      this.sqlite.exec("ROLLBACK");
+      throw error;
+    }
+  }
 }
 
 class LocalD1PreparedStatement {
