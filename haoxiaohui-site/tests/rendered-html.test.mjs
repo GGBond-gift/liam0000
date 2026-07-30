@@ -325,6 +325,29 @@ test("does not expose admin entry in normal community pages", async () => {
   assert.doesNotMatch(combinedHtml, /管理后台/);
 });
 
+test("styles admin prototype with the shared visual system", async () => {
+  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const adminShellCss = css.match(/\.adminShell\s*\{[\s\S]*?\n\}/)?.[0] ?? "";
+  const adminMetricCss = css.match(/\.adminMetricGrid\s*\{[\s\S]*?\n\}/)?.[0] ?? "";
+  const adminModerationCss =
+    css.match(/\.adminModerationLayout\s*\{[\s\S]*?\n\}/)?.[0] ?? "";
+
+  assert.match(
+    adminShellCss,
+    /background:\s*linear-gradient\(180deg,\s*var\(--app-bg-soft\),\s*var\(--app-bg\)\)/,
+  );
+  assert.match(adminShellCss, /padding-inline:\s*var\(--app-page-gutter\)/);
+  assert.match(
+    adminMetricCss,
+    /grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\)/,
+  );
+  assert.match(
+    adminModerationCss,
+    /grid-template-columns:\s*minmax\(0,\s*1fr\)\s*minmax\(320px,\s*0\.55fr\)/,
+  );
+  assert.doesNotMatch(adminShellCss, /hero/i);
+});
+
 test("keeps OAuth callback and session routes local and secret-free", async () => {
   const [googleCallback, microsoftCallback, statusRoute, logoutRoute] =
     await Promise.all([

@@ -1168,6 +1168,280 @@ h3 {
   line-height: 1;
 }
 
+.adminShell {
+  min-height: 100vh;
+  background: linear-gradient(180deg, var(--app-bg-soft), var(--app-bg));
+  color: var(--app-ink);
+  padding: 30px var(--app-page-gutter) 44px;
+  padding-inline: var(--app-page-gutter);
+}
+
+.adminTopbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 18px;
+  width: min(1120px, 100%);
+  margin: 0 auto 18px;
+}
+
+.adminTopbar h1 {
+  margin: 0;
+  font-size: clamp(30px, 5vw, 48px);
+  line-height: 1;
+}
+
+.adminTopActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 10px;
+}
+
+.adminTopActions a,
+.adminPrimaryAction {
+  display: inline-grid;
+  place-items: center;
+  min-height: 40px;
+  border: 1px solid var(--app-line);
+  border-radius: 999px;
+  background: var(--app-surface);
+  color: var(--app-ink);
+  padding: 9px 13px;
+  font-weight: 900;
+}
+
+.adminNotice,
+.adminMetricGrid,
+.adminWorkspace,
+.adminFilterBar {
+  width: min(1120px, 100%);
+  margin-inline: auto;
+}
+
+.adminNotice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  border: 1px solid var(--app-line);
+  border-radius: var(--app-panel-radius);
+  background: var(--app-surface-raised);
+  padding: 12px;
+  box-shadow: var(--app-shadow);
+}
+
+.adminNotice strong,
+.adminNotice span {
+  border-radius: 999px;
+  background: var(--app-bg-soft);
+  padding: 7px 10px;
+  color: var(--app-muted);
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.adminNotice strong {
+  background: var(--app-primary);
+  color: var(--app-bg);
+}
+
+.adminMetricGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.adminMetricGrid article,
+.adminPrimaryPanel,
+.adminAuditPanel,
+.adminQueueItem,
+.adminDetailPanel {
+  border: 1px solid var(--app-line);
+  border-radius: var(--app-panel-radius);
+  background: var(--app-surface-raised);
+  box-shadow: var(--app-shadow);
+}
+
+.adminMetricGrid article {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+}
+
+.adminMetricGrid span,
+.adminMetricGrid small,
+.adminAuditPanel small,
+.adminQueueItem small,
+.adminDetailPanel p,
+.adminDangerZone p,
+.adminDetailPanel dd {
+  color: var(--app-muted);
+}
+
+.adminMetricGrid strong {
+  font-size: clamp(24px, 4vw, 34px);
+  line-height: 1;
+}
+
+.adminWorkspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 0.42fr);
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.adminPrimaryPanel,
+.adminAuditPanel,
+.adminDetailPanel {
+  padding: 18px;
+}
+
+.adminPrimaryPanel {
+  display: grid;
+  align-content: space-between;
+  min-height: 260px;
+}
+
+.adminPrimaryPanel h2,
+.adminAuditPanel h2,
+.adminDetailPanel h2 {
+  font-size: clamp(24px, 4vw, 34px);
+}
+
+.adminAuditPanel {
+  display: grid;
+  gap: 10px;
+}
+
+.adminAuditPanel article {
+  display: grid;
+  gap: 4px;
+  border-top: 1px solid var(--app-line);
+  padding-top: 10px;
+}
+
+.adminFilterBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.adminFilterBar button {
+  min-height: 38px;
+  border: 1px solid var(--app-line);
+  border-radius: 999px;
+  background: var(--app-surface);
+  color: var(--app-muted);
+  padding: 7px 12px;
+  font-weight: 900;
+}
+
+.adminFilterBar button[aria-pressed="true"] {
+  border-color: var(--app-primary);
+  background: var(--app-primary);
+  color: var(--app-bg);
+}
+
+.adminModerationLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 0.55fr);
+  gap: 14px;
+  width: min(1120px, 100%);
+  margin-inline: auto;
+}
+
+.adminQueueList {
+  display: grid;
+  gap: 10px;
+}
+
+.adminQueueItem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: start;
+  padding: 14px;
+}
+
+.adminQueueItem p {
+  margin: 7px 0;
+  color: var(--app-muted);
+  line-height: 1.6;
+}
+
+.adminQueueItem > span {
+  border-radius: 999px;
+  background: var(--app-bg-soft);
+  color: var(--app-primary);
+  padding: 6px 9px;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.adminDetailPanel dl {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.adminDetailPanel dl div {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 12px;
+  border-top: 1px solid var(--app-line);
+  padding-top: 10px;
+}
+
+.adminDetailPanel dt {
+  font-weight: 900;
+}
+
+.adminDetailPanel dd {
+  margin: 0;
+}
+
+.adminDangerZone {
+  display: grid;
+  gap: 10px;
+  border: 1px solid color-mix(in srgb, var(--app-accent), transparent 40%);
+  border-radius: var(--app-panel-radius);
+  background: color-mix(in srgb, var(--app-accent), transparent 92%);
+  padding: 14px;
+}
+
+.adminDangerZone h3 {
+  margin: 0;
+}
+
+.adminDangerZone label {
+  display: grid;
+  gap: 7px;
+  font-weight: 900;
+}
+
+.adminDangerZone textarea {
+  width: 100%;
+  border: 1px solid var(--app-line);
+  border-radius: var(--app-panel-radius);
+  background: var(--app-surface);
+  color: var(--app-ink);
+  padding: 10px;
+  resize: vertical;
+}
+
+.adminDangerZone button {
+  min-height: 42px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--app-accent);
+  color: #fffdf7;
+  font-weight: 900;
+  opacity: 0.58;
+}
+
 @media (max-width: 820px) {
   .entryCards,
   .admissionGrid,
@@ -1194,6 +1468,24 @@ h3 {
 
   .profileShortcutRow {
     grid-template-columns: repeat(3, minmax(var(--app-control-size), 1fr));
+  }
+
+  .adminTopbar,
+  .adminWorkspace,
+  .adminModerationLayout {
+    grid-template-columns: 1fr;
+  }
+
+  .adminTopbar {
+    display: grid;
+  }
+
+  .adminTopActions {
+    justify-content: start;
+  }
+
+  .adminMetricGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -1246,5 +1538,11 @@ h3 {
   .profileShortcutRow a {
     min-height: var(--app-control-size);
     font-size: 13px;
+  }
+
+  .adminMetricGrid,
+  .adminQueueItem,
+  .adminDetailPanel dl div {
+    grid-template-columns: 1fr;
   }
 }
