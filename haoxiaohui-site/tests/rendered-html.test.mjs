@@ -267,6 +267,64 @@ test("uses one visual system across core community pages", async () => {
   assert.doesNotMatch(css, /\.fullBleedProfile::before\s*\{/);
 });
 
+test("renders admin overview as a separate local prototype page", async () => {
+  const html = await htmlFor("/admin");
+
+  assert.match(html, /adminShell/);
+  assert.match(html, /管理后台/);
+  assert.match(html, /本地原型/);
+  assert.match(html, /内容审核/);
+  assert.match(html, /最近审计/);
+  assert.match(html, /返回留言墙/);
+  assert.match(html, /href="\/admin\/content"/);
+  assert.match(html, /href="\/wall"/);
+  assert.doesNotMatch(html, /bottomNav/);
+});
+
+test("renders admin content queue as a separate local prototype page", async () => {
+  const html = await htmlFor("/admin/content");
+
+  assert.match(html, /adminShell/);
+  assert.match(html, /内容审核/);
+  assert.match(html, /待审核/);
+  assert.match(html, /隐藏帖子/);
+  assert.match(html, /reason/);
+  assert.match(html, /nonce/);
+  assert.match(html, /返回管理后台/);
+  assert.match(html, /href="\/admin"/);
+  assert.match(html, /href="\/wall"/);
+  assert.doesNotMatch(html, /bottomNav/);
+});
+
+test("keeps admin prototype pages free of sensitive identity and session fields", async () => {
+  const combinedHtml = [
+    await htmlFor("/admin"),
+    await htmlFor("/admin/content"),
+  ].join("\n");
+
+  assert.doesNotMatch(combinedHtml, /providerIdentityHash|provider_identity_hash/i);
+  assert.doesNotMatch(combinedHtml, /providerSubject|provider_subject/i);
+  assert.doesNotMatch(combinedHtml, /sessionIdHash|session_id_hash/i);
+  assert.doesNotMatch(combinedHtml, /\baccess[_A-Z]?token\b/i);
+  assert.doesNotMatch(combinedHtml, /\brefresh[_A-Z]?token\b/i);
+  assert.doesNotMatch(combinedHtml, /\bsecret\b/i);
+  assert.doesNotMatch(combinedHtml, /GOOGLE_CLIENT_SECRET|MICROSOFT_CLIENT_SECRET/);
+});
+
+test("does not expose admin entry in normal community pages", async () => {
+  const combinedHtml = [
+    await htmlFor("/"),
+    await htmlFor("/wall"),
+    await htmlFor("/messages"),
+    await htmlFor("/me"),
+    await htmlFor("/me/settings"),
+  ].join("\n");
+
+  assert.doesNotMatch(combinedHtml, /href="\/admin"/);
+  assert.doesNotMatch(combinedHtml, /href="\/admin\/content"/);
+  assert.doesNotMatch(combinedHtml, /管理后台/);
+});
+
 test("keeps OAuth callback and session routes local and secret-free", async () => {
   const [googleCallback, microsoftCallback, statusRoute, logoutRoute] =
     await Promise.all([
